@@ -12,7 +12,7 @@
 
 ## 基础、可选能力与项目策略
 
-默认基础包括工程、设计宽度、AppContainer/StartupStep、基础页面/MVI/Factory、日志、文件/Uri、键盘、Insets 与时间/文本工具。SSE、permissions 显式按需选择；preferences 作为旧 DataStore 兼容能力保留，同一数据不双写两种引擎。未启用不能调用其 API，不能自动引入数据库、下载器、账号或厂商 SDK。
+默认基础包括工程、设计宽度、AppContainer/StartupStep、基础页面/MVI/Factory、日志、文件/Uri、键盘、Insets 与时间/文本工具。推荐初始化配置选择 network/image/mmkv；用户可以显式省略，对应源码、权限及 SDK 都不生成。SSE、permissions 显式按需选择；preferences 作为旧 DataStore 兼容能力保留，同一数据不双写两种引擎。未启用不能调用其 API，不能自动引入数据库、下载器、账号或厂商 SDK。
 
 基础设施只提供机制：网络传输、解析注册、连接/队列管理、文件操作、权限宿主、设置引擎。端点、DTO、成功码、登录与签名、SSE done、文件内容/保留、权限集合、业务 key 与默认值由项目定义。没有真实需求时不预建全部候选 Manager/Repository。
 
@@ -35,7 +35,7 @@ Manager 的统一部分是职责、所有者、作用域、并发与释放契约
 
 ## 文件、平台和诊断基础的当前边界
 
-- AppDirectories 返回受控的 files/cache/noBackup 路径，不隐式创建目录；作用域片段显式传入。文件名/目录片段受校验，不把外部展示名直接拼路径。
+- AppDirectories 的 files/cache/noBackup 为挂起方法，在 IO 获取受控路径并做规范化校验，不隐式创建目录；作用域片段显式传入。UriAccess 的持久授权和释放也在 IO 执行。文件名/目录片段受校验，不把外部展示名直接拼路径。
 - AtomicFileStore 一个实例拥有一个目录，writeNew/importUri 在 IO 上执行，64KiB 流式复制，maxBytes 由调用者显式给出。同一实例串行，只写新目标；失败/提交前取消清自己的临时文件。原子移动提交后即为完整文件，若取消恰在提交后发生，调用方仍须按任务文件名核对已提交产物。没有跨进程/多实例目标竞争保证、覆盖/整目录删除、FileProvider 分享或清缓存业务。
 - UriAccess 仅处理明确返回的持久读授权标志；不解析“真实文件路径”，不保证每个 provider 都支持持久授权。用户导出、分享、相机、选择器和备份按具体功能接入。
 - DiagnosticLog 默认 WARN/ERROR、固定结构化标量和安全分类标识，不持久化/上传。允许配置最低等级；标识只能是无敏感信息的常量，不能把 Token/用户输入放进分类字段。MVI、网络、图片与临时文件清理共用该诊断入口。

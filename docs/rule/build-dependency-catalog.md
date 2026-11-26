@@ -3,7 +3,7 @@
 机器可读的真实声明在 [版本目录](../../gradle/libs.versions.toml)、根/四模块 Gradle 与 [settings](../../settings.gradle.kts)。初始化记录见 [.template-lock.json](../../.template-lock.json)，不引用外部原工程。
 
 - 模板版本：0.4.0；能力：none；工具库：com.blankj:utilcodex:1.31.1。
-选用此独立 SDK 以共享 GStreamer 播放内核；会引入 native 库和 SDK 清单中的 INTERNET 权限。本机 debug 依赖已解析并构建，电视播放尚未验证。
+选用此独立 SDK 以共享 GStreamer 播放内核；会引入 native 库和 SDK 清单中的 INTERNET 权限。其他机器构建时需先在相同相对位置准备该发布仓库。
 同版本如果被重新发布可发生覆盖，构建前应核对摘要；正式分发需不可变版本和可追溯的产物。SDK 当前仅 arm64-v8a、minSdk 26，尚未在电视设备验证。
 - 构建组合：AGP/Kotlin 见版本目录；Gradle 8.13、JDK 17、compile/target/min SDK 35/35/26。
 - Gradle 版本采用 AGP 8.13 文档给出的默认/最低 8.13；并非复制源项目的 Wrapper 9.2.1。完整组合尚未构建验证。
@@ -47,12 +47,12 @@
 
 ## 公共基础与能力状态
 
+- `network`：已接入模板源码及 OkHttp 4.12.0、Retrofit/converter-gson 2.9.0、Gson 2.10.1；debug 地址解析调用。
 
 
 
 
-
-
+- `feedback`：已接入模板 base 公共源码及资源，使用既有 AndroidX 并声明 lifecycle-runtime-ktx，无新增第三方 SDK。
 
 
 
