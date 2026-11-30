@@ -1,20 +1,25 @@
 package com.ai.playtv.ui.test.sourcesearch
 
+import android.content.Context
+import android.graphics.Typeface
 import android.text.TextUtils
 import android.view.KeyEvent
-import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.widget.FrameLayout
+import android.widget.ImageView
 import android.widget.LinearLayout
+import android.widget.TextView
+import androidx.core.content.ContextCompat
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
+import com.ai.playtv.R
 import com.ai.playtv.base.util.pt
-import com.ai.playtv.databinding.ItemSourceSearchBinding
+import com.ai.playtv.base.util.setTextPtSize
 import com.ai.playtv.model.bean.domain.library.LibraryCategory
 import com.ai.playtv.model.contract.sourceentry.LibraryItemRow
 import com.ai.playtv.model.contract.sourcesearch.SearchRow
-import com.ai.playtv.ui.test.TvPreviewCardTiles
 import com.ai.playtv.ui.test.sourceentry.LibraryCoverLoader
 import com.ai.playtv.ui.test.sourceentry.MediaTitle
 import kotlinx.coroutines.Job
@@ -26,21 +31,85 @@ import kotlinx.coroutines.Job
  *
  * Cards use the home shelf covers ([LibraryCoverLoader]): live channels get the name-drawn cover, other
  * items the title card for their shelf until a real cover arrives; titles read like the shelves
- * ([MediaTitle.label] except for live channels). Each card is the 16:9 `item_source_search` layout,
- * inflated once per row when the row is created, not on every bind.
+ * ([MediaTitle.label] except for live channels). Cards use a lightweight 16:9 view constructed once
+ * per row, avoiding four XML inflations whenever a new row is needed during scrolling.
  */
 class SourceSearchAdapter(private val onOpen: (SearchRow) -> Unit, private val onLeft: () -> Unit,
     private val onFocused: (Int) -> Unit, private val onDown: (Int, Boolean) -> Boolean) :
     ListAdapter<List<SearchRow>, SourceSearchAdapter.Holder>(DIFF) {
     var covers: LibraryCoverLoader? = null
     var kicker: (LibraryCategory) -> String = { "" }
+    private var artworkPaused = false
 
-    class Card(val binding: ItemSourceSearchBinding) {
+    fun pauseArtwork(results: RecyclerView) {
+        artworkPaused = true
+        forEachAttachedCard(results) { card -> cancelPendingArtwork(card) }
+    }
+
+    fun resumeArtwork(results: RecyclerView) {
+        artworkPaused = false
+        forEachAttachedCard(results) { card -> if (card.cover == null) bindArtwork(card) }
+    }
+
+    private inline fun forEachAttachedCard(results: RecyclerView, action: (Card) -> Unit) {
+        for (index in 0 until results.childCount) {
+            val holder = results.getChildViewHolder(results.getChildAt(index)) as? Holder ?: continue
+            holder.cards.forEach(action)
+        }
+    }
+
+    class Card(val root: SearchResultCard) {
         var cover: Job? = null
         var boundItem: SearchRow? = null
     }
 
     class Holder(val row: LinearLayout, val cards: List<Card>) : RecyclerView.ViewHolder(row)
+
+    /** The same image, focus ring and caption as the library cards, with a width determined by the row. */
+    class SearchResultCard(context: Context) : LinearLayout(context) {
+        val posterFrame = FrameLayout(context).apply {
+            setBackgroundResource(R.drawable.tv_preview_card_background)
+            foreground = ContextCompat.getDrawable(context, R.drawable.tv_preview_card_focus_ring)
+            isDuplicateParentStateEnabled = true
+            clipToOutline = true
+            addOnLayoutChangeListener { view, _, _, _, _, _, _, _, _ ->
+                view.pivotX = view.width / 2f
+                view.pivotY = view.height.toFloat()
+            }
+        }
+        val poster = ImageView(context).apply {
+            scaleType = ImageView.ScaleType.CENTER_CROP
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        }
+        val title = TextView(context).apply {
+            isDuplicateParentStateEnabled = true
+            setSingleLine(true)
+            ellipsize = TextUtils.TruncateAt.END
+            marqueeRepeatLimit = -1
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            setTextColor(ContextCompat.getColorStateList(context, R.color.source_search_card_title)!!)
+            setTextPtSize(21f)
+        }
+
+        init {
+            orientation = VERTICAL
+            isFocusable = true
+            isClickable = true
+            clipChildren = false
+            clipToPadding = false
+            posterFrame.addView(poster, FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+            addView(posterFrame, LayoutParams(LayoutParams.MATCH_PARENT, 0))
+            addView(title, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { topMargin = 12.pt })
+        }
+
+        override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+            val width = MeasureSpec.getSize(widthMeasureSpec)
+            val height = width * 9 / 16
+            if (posterFrame.layoutParams.height != height) posterFrame.layoutParams.height = height
+            super.onMeasure(widthMeasureSpec, heightMeasureSpec)
+        }
+    }
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): Holder {
         val row = LinearLayout(parent.context).apply {
@@ -49,31 +118,28 @@ class SourceSearchAdapter(private val onOpen: (SearchRow) -> Unit, private val o
             clipChildren = false
             clipToPadding = false
         }
-        val inflater = LayoutInflater.from(parent.context)
         val cards = List(COLUMNS) {
-            val binding = ItemSourceSearchBinding.inflate(inflater, row, false)
-            // Equal columns; the card layout keeps its own side and bottom margins.
-            (binding.root.layoutParams as LinearLayout.LayoutParams).apply { width = 0; weight = 1f }
-            // Round the artwork with the card shape; scale from the lower edge so the caption stays clear.
-            binding.posterFrame.clipToOutline = true
-            binding.posterFrame.addOnLayoutChangeListener { view, _, _, _, _, _, _, _, _ ->
-                view.pivotX = view.width / 2f
-                view.pivotY = view.height.toFloat()
+            val card = SearchResultCard(parent.context).apply {
+                layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+                    marginStart = 10.pt
+                    marginEnd = 10.pt
+                    bottomMargin = 34.pt
+                }
             }
-            row.addView(binding.root)
-            Card(binding)
+            row.addView(card)
+            Card(card)
         }
         return Holder(row, cards).also { holder ->
             holder.cards.forEachIndexed { column, card ->
-                val root = card.binding.root
+                val root = card.root
                 root.setOnFocusChangeListener { _, focused ->
                     holder.row.translationZ = if (holder.row.hasFocus()) 10.pt.toFloat() else 0f
-                    card.binding.title.ellipsize = if (focused) TextUtils.TruncateAt.MARQUEE else TextUtils.TruncateAt.END
-                    card.binding.title.isSelected = focused
+                    root.title.ellipsize = if (focused) TextUtils.TruncateAt.MARQUEE else TextUtils.TruncateAt.END
+                    root.title.isSelected = focused
                     val position = holder.bindingAdapterPosition
                     if (focused && position != RecyclerView.NO_POSITION) onFocused(position * COLUMNS + column)
                     val scale = if (focused) FOCUS_SCALE else 1f
-                    card.binding.posterFrame.animate().scaleX(scale).scaleY(scale)
+                    root.posterFrame.animate().scaleX(scale).scaleY(scale)
                         .translationZ(if (focused) 10.pt.toFloat() else 0f).setDuration(200).start()
                 }
                 root.setOnClickListener { card.boundItem?.let(onOpen) }
@@ -101,24 +167,24 @@ class SourceSearchAdapter(private val onOpen: (SearchRow) -> Unit, private val o
             if (card.boundItem != item) {
                 clearArtwork(card)
                 card.boundItem = item
-                card.binding.title.text = when {
+                card.root.title.text = when {
                     item == null -> ""
                     item.category == LibraryCategory.LIVE -> item.name
                     else -> MediaTitle.label(item.name)
                 }
                 if (item != null && holder.itemView.isAttachedToWindow) bindArtwork(card)
             }
-            val focused = card.binding.root.hasFocus()
-            val poster = card.binding.posterFrame
+            val focused = card.root.hasFocus()
+            val poster = card.root.posterFrame
             poster.animate().cancel()
             poster.scaleX = if (focused) FOCUS_SCALE else 1f
             poster.scaleY = poster.scaleX
             poster.translationZ = if (focused) 10.pt.toFloat() else 0f
-            card.binding.title.ellipsize = if (focused) TextUtils.TruncateAt.MARQUEE else TextUtils.TruncateAt.END
-            card.binding.title.isSelected = focused
-            card.binding.root.visibility = if (item == null) View.INVISIBLE else View.VISIBLE
-            card.binding.root.isFocusable = item != null
-            card.binding.root.isClickable = item != null
+            card.root.title.ellipsize = if (focused) TextUtils.TruncateAt.MARQUEE else TextUtils.TruncateAt.END
+            card.root.title.isSelected = focused
+            card.root.visibility = if (item == null) View.INVISIBLE else View.VISIBLE
+            card.root.isFocusable = item != null
+            card.root.isClickable = item != null
         }
     }
 
@@ -129,17 +195,12 @@ class SourceSearchAdapter(private val onOpen: (SearchRow) -> Unit, private val o
 
     override fun onViewDetachedFromWindow(holder: Holder) {
         // A detached holder can remain in RecyclerView's bound cache; keep completed images there.
-        holder.cards.forEach { card ->
-            if (card.cover?.isActive == true) {
-                card.cover?.cancel()
-                card.cover = null
-            }
-        }
+        holder.cards.forEach(::cancelPendingArtwork)
         super.onViewDetachedFromWindow(holder)
     }
 
     override fun onFailedToRecycleView(holder: Holder): Boolean {
-        holder.cards.forEach { it.binding.posterFrame.animate().cancel() }
+        holder.cards.forEach { it.root.posterFrame.animate().cancel() }
         return !holder.itemView.hasTransientState()
     }
 
@@ -147,40 +208,47 @@ class SourceSearchAdapter(private val onOpen: (SearchRow) -> Unit, private val o
         holder.cards.forEach { card ->
             clearArtwork(card)
             card.boundItem = null
-            card.binding.posterFrame.animate().cancel()
-            card.binding.posterFrame.translationZ = 0f
-            card.binding.posterFrame.scaleX = 1f
-            card.binding.posterFrame.scaleY = 1f
-            card.binding.title.isSelected = false
-            card.binding.title.ellipsize = TextUtils.TruncateAt.END
+            card.root.posterFrame.animate().cancel()
+            card.root.posterFrame.translationZ = 0f
+            card.root.posterFrame.scaleX = 1f
+            card.root.posterFrame.scaleY = 1f
+            card.root.title.isSelected = false
+            card.root.title.ellipsize = TextUtils.TruncateAt.END
         }
         holder.row.translationZ = 0f
         super.onViewRecycled(holder)
     }
 
     private fun bindArtwork(card: Card) {
+        if (artworkPaused) return
         val row = card.boundItem ?: return
-        card.binding.posterFrame.background = TvPreviewCardTiles.fill(row.name)
         val loader = covers ?: return
         val item = LibraryItemRow(row.historyId, row.itemId, row.name)
         val width = TILE_WIDTH_PT.pt
         // A loader that set the picture from memory returns no job; mark the card bound so attach does not redo it.
-        card.cover = (if (row.category == LibraryCategory.LIVE) loader.bindChannel(card.binding.poster, item, width, width * 9 / 16)
-            else loader.bind(card.binding.poster, item, kicker(row.category), width, width * 9 / 16)) ?: BOUND
+        card.cover = (if (row.category == LibraryCategory.LIVE) loader.bindChannel(card.root.poster, item, width, width * 9 / 16)
+            else loader.bind(card.root.poster, item, kicker(row.category), width, width * 9 / 16)) ?: BOUND
+    }
+
+    private fun cancelPendingArtwork(card: Card) {
+        if (card.cover?.isActive == true) {
+            card.cover?.cancel()
+            card.cover = null
+        }
     }
 
     private fun clearArtwork(card: Card) {
         card.cover?.cancel()
         card.cover = null
-        card.binding.poster.setImageDrawable(null)
+        card.root.poster.setImageDrawable(null)
     }
 
     companion object {
         const val COLUMNS = 4
         /** Reference grid tile focus scale. */
         private const val FOCUS_SCALE = 1.05f
-        /** Covers are drawn at the home shelf card width (item_library_item) so they look the same there and here. */
-        private const val TILE_WIDTH_PT = 150
+        /** Four columns fit the result panel; generated artwork is close to the visible card width. */
+        private const val TILE_WIDTH_PT = 270
         /** Stands for a cover set straight from memory, which has nothing to cancel. */
         private val BOUND: Job = Job().apply { complete() }
         private val DIFF = object : DiffUtil.ItemCallback<List<SearchRow>>() {

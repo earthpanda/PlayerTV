@@ -27,6 +27,9 @@ class SourceSearchActivity : BaseMviActivity<ActivitySourceSearchBinding, Source
     SourceSearchEvent, SourceSearchEffect, SourceSearchViewModel>(ActivitySourceSearchBinding::inflate) {
     private companion object {
         const val KEY_FOCUS_SCALE = 1.08f
+        const val ARTWORK_RESUME_DELAY_MS = 200L
+        const val ROW_PREPARE_DELAY_MS = 300L
+        const val PREPARED_ROWS = 2
     }
     override val viewModelClass = SourceSearchViewModel::class.java
     private var restoredQuery = ""
@@ -38,6 +41,25 @@ class SourceSearchActivity : BaseMviActivity<ActivitySourceSearchBinding, Source
     private var resetSelection = false
     private var groupedSource: List<SearchRow>? = null
     private var groupedResults: List<List<SearchRow>> = emptyList()
+    private val resumeArtwork = Runnable {
+        if (binding.results.scrollState == RecyclerView.SCROLL_STATE_IDLE) adapter.resumeArtwork(binding.results)
+    }
+    private val prepareRow = object : Runnable {
+        override fun run() {
+            val results = binding.results
+            if (!results.isAttachedToWindow || results.hasFocus() || adapter.currentList.isEmpty() ||
+                results.scrollState != RecyclerView.SCROLL_STATE_IDLE) return
+            if (results.isComputingLayout) {
+                results.postDelayed(this, ROW_PREPARE_DELAY_MS)
+                return
+            }
+            val pool = results.recycledViewPool
+            if (pool.getRecycledViewCount(0) < PREPARED_ROWS) {
+                pool.putRecycledView(adapter.createViewHolder(results, 0))
+                results.postDelayed(this, ROW_PREPARE_DELAY_MS)
+            }
+        }
+    }
     private val adapter = SourceSearchAdapter({ viewModel.onEvent(SourceSearchEvent.Open(it)) },
         { (lastKey ?: keyAt(9))?.requestFocus() }, ::maybeLoadMore, ::moveDown)
     override fun createViewModelFactory(): ViewModelProvider.Factory = viewModelFactory(viewModelClass) {
@@ -63,12 +85,21 @@ class SourceSearchActivity : BaseMviActivity<ActivitySourceSearchBinding, Source
         }) }
         // One adapter item is a row of SourceSearchAdapter.COLUMNS cards.
         binding.results.setNumColumns(1)
-        // 16:9 rows are short (about five per screen): keep three bound rows nearby and up to five cleared rows pooled.
+        // Return detached rows to the pool so an advancing grid can reuse them without creating another row.
         binding.results.recycledViewPool.setMaxRecycledViews(0, 5)
-        binding.results.setItemViewCacheSize(3)
+        binding.results.setItemViewCacheSize(0)
         binding.results.itemAnimator = null
         binding.results.adapter = adapter
         binding.results.addOnScrollListener(object : RecyclerView.OnScrollListener() {
+            override fun onScrollStateChanged(recyclerView: RecyclerView, newState: Int) {
+                recyclerView.removeCallbacks(resumeArtwork)
+                if (newState == RecyclerView.SCROLL_STATE_IDLE) {
+                    recyclerView.postDelayed(resumeArtwork, ARTWORK_RESUME_DELAY_MS)
+                } else {
+                    adapter.pauseArtwork(recyclerView)
+                }
+            }
+
             override fun onScrolled(recyclerView: RecyclerView, dx: Int, dy: Int) {
                 if (dy > 0) {
                     val lastRow = (0 until recyclerView.childCount).maxOfOrNull {
@@ -88,7 +119,7 @@ class SourceSearchActivity : BaseMviActivity<ActivitySourceSearchBinding, Source
         keys.forEachIndexed { index, char ->
             val key = TextView(this).apply {
                 text = char.toString(); gravity = Gravity.CENTER
-                setTextColor(getColorStateList(R.color.tv_preview_focus_text)); setTextPtSize(13f)
+                setTextColor(getColorStateList(R.color.tv_preview_focus_text)); setTextPtSize(26f)
                 typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
                 setBackgroundResource(R.drawable.source_search_focus)
                 isFocusable = true; isClickable = true
@@ -115,7 +146,7 @@ class SourceSearchActivity : BaseMviActivity<ActivitySourceSearchBinding, Source
             cell.clipChildren = false
             // Fill the square cell, leaving an even gap between neighbouring keys.
             cell.addView(key, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT,
-                FrameLayout.LayoutParams.MATCH_PARENT).apply { setMargins(3.pt, 3.pt, 3.pt, 3.pt) })
+                FrameLayout.LayoutParams.MATCH_PARENT).apply { setMargins(6.pt, 6.pt, 6.pt, 6.pt) })
             cell.layoutParams = GridLayout.LayoutParams(GridLayout.spec(index / 6, 1f), GridLayout.spec(index % 6, 1f)).apply {
                 width = 0; height = 0
             }
@@ -179,7 +210,7 @@ class SourceSearchActivity : BaseMviActivity<ActivitySourceSearchBinding, Source
                 displays(viewModel.uiState.value.rows) &&
                 holder.cards[targetColumn].boundItem == target &&
                 (binding.results.findFocus() === sourceFocus || holder.row.hasFocus())) {
-                holder.cards[targetColumn].binding.root.requestFocus()
+                holder.cards[targetColumn].root.requestFocus()
             }
         }
         val attached = binding.results.findViewHolderForAdapterPosition(nextRow)
@@ -198,6 +229,10 @@ class SourceSearchActivity : BaseMviActivity<ActivitySourceSearchBinding, Source
         if (renderedQuery != state.query) resetSelection = true
         renderedQuery = state.query
         adapter.submitList(groupResults(state.rows)) {
+            if (viewModel.uiState.value.rows == state.rows && state.rows.isNotEmpty()) {
+                binding.results.removeCallbacks(prepareRow)
+                binding.results.postDelayed(prepareRow, ROW_PREPARE_DELAY_MS)
+            }
             if (resetSelection && state.rows.isNotEmpty() && viewModel.uiState.value.query == state.query &&
                 viewModel.uiState.value.rows == state.rows) {
                 resetSelection = false
@@ -227,6 +262,8 @@ class SourceSearchActivity : BaseMviActivity<ActivitySourceSearchBinding, Source
         }
     }
     override fun onDestroy() {
+        binding.results.removeCallbacks(resumeArtwork)
+        binding.results.removeCallbacks(prepareRow)
         binding.results.adapter = null
         covers?.close()
         covers = null
