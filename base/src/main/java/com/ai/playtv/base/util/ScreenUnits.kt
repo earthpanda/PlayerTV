@@ -14,22 +14,19 @@ import kotlin.math.roundToInt
  */
 object ScreenUnits {
     /**
-     * Read the build-time project setting, using the shorter design axis in landscape.
+     * A configured design width maps to the current horizontal screen width in either orientation.
      * An unset width uses the current system dp span for technical previews only;
      * it does not infer or confirm a product design width. xdpi changes leave density intact.
      */
     fun adaptDesignPoints(resources: Resources): Resources {
+        val configuredWidth = BuildConfig.DESIGN_WIDTH
+        if (configuredWidth > 0) return AdaptScreenUtils.adaptWidth(resources, configuredWidth)
         val landscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
-        val width = BuildConfig.DESIGN_WIDTH.takeIf { it > 0 } ?: run {
-            val metrics = resources.displayMetrics
-            val span = if (landscape) metrics.heightPixels else metrics.widthPixels
-            (span / metrics.density).roundToInt().coerceAtLeast(1)
-        }
-        return if (landscape) {
-            AdaptScreenUtils.adaptHeight(resources, width)
-        } else {
-            AdaptScreenUtils.adaptWidth(resources, width)
-        }
+        val metrics = resources.displayMetrics
+        val span = if (landscape) metrics.heightPixels else metrics.widthPixels
+        val fallbackWidth = (span / metrics.density).roundToInt().coerceAtLeast(1)
+        return if (landscape) AdaptScreenUtils.adaptHeight(resources, fallbackWidth)
+        else AdaptScreenUtils.adaptWidth(resources, fallbackWidth)
     }
 }
 
