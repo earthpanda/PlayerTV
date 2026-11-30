@@ -28,8 +28,8 @@ internal object HomeCardArt {
     const val WIDTH = 480
     /** 16:9 like the home tiles; the host's wider slot keeps the middle band. */
     const val HEIGHT = 270
-    /** Square, transparent glyph for hosts that show `summary` item images. */
-    const val ICON_SIZE = 192
+    /** Square, transparent glyph for hosts with `itemIcon`; the host decodes icons at up to 320 px. */
+    const val ICON_SIZE = 320
 
     /**
      * Line icons of the three shortcuts, by action id: the approved mockup's original artwork, added at
