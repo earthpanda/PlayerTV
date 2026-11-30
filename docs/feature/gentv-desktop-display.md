@@ -76,6 +76,7 @@ APK 内两种架构的 `libplayback_native.so` 与该 AAR 一致。
   - **片库为空**：聚焦 PlayTV 时显示 `summary`，标题“Gen 视频”，三张卡的文案和顺序与改动前一致。从桌面选择“搜索”打开了 PlayTV 搜索页。
   - 有片库时的内容行、续播、封面图片读取、签名不受信回退、中英文，均**尚未在设备验证**（片库为空，等待用户提供测试来源）。
   - 这台电视的截图命令会卡住，验证靠界面结构导出（uiautomator）。
+  - 加入快捷入口图标后重新打包（日志 `build/verification/packaging/mac-20261130025450-app.log`，原生库一致），APK SHA-256 `cdb19a89e7ca54c3ffeec56ca9a66975d1c78957beaa347eca31784fdaaf6881`。覆盖安装 `Success`，设备摘要一致；授权保留，空片库桌面仍是原有三张文字卡。图标只在有片库的内容行中出现，尚未在设备上看到。
 
 效果稿（Design 画布，私有链接，分享前他人无法打开）：<https://claude.ai/artifact/AQpPFBnsqWT1QdrY5bKezL>
 
