@@ -79,13 +79,16 @@ class TvPlaybackActivity : BaseMviActivity<ActivityTvPlaybackBinding, TvPlayback
     private var longSeekStarted = false
     private var videoTouchActive = false
     private var progressTracking = false
+    private var controlsDismissedByUser = false
+    private val controlsBack = object : OnBackPressedCallback(false) {
+        override fun handleOnBackPressed() = hideControlBars(byUser = true)
+    }
     private val playlistBack = object : OnBackPressedCallback(false) {
         override fun handleOnBackPressed() = closePlaylist()
     }
     private val hideControls = Runnable {
         if (canHideControls()) {
-            binding.topControls.visibility = View.GONE
-            binding.bottomControls.visibility = View.GONE
+            hideControlBars(byUser = false)
         }
     }
     private val seekTimeout = Runnable {
@@ -132,6 +135,8 @@ class TvPlaybackActivity : BaseMviActivity<ActivityTvPlaybackBinding, TvPlayback
         binding.video.holder.addCallback(this)
         binding.video.setOnTouchListener { _, event -> onVideoTouch(event) }
         binding.toggle.setOnClickListener { showControls(); togglePlayback() }
+        // The playlist callback is registered last so it has priority over the controls.
+        onBackPressedDispatcher.addCallback(this, controlsBack)
         onBackPressedDispatcher.addCallback(this, playlistBack)
         binding.playlistOverlay.setOnClickListener { closePlaylist() }
         binding.playlist.setNumColumns(1)
@@ -171,8 +176,9 @@ class TvPlaybackActivity : BaseMviActivity<ActivityTvPlaybackBinding, TvPlayback
     override fun surfaceDestroyed(holder: SurfaceHolder) { viewModel.attachSurface(null) }
 
     override fun render(state: TvPlaybackState) {
-        val wasPlaying = isPlayingForControls(this.state)
-        val previousSourceId = this.state.activeId
+        val previousState = this.state
+        val wasPlaying = isPlayingForControls(previousState)
+        val previousSourceId = previousState.activeId
         this.state = state
         if (state.sourceResolving || previousSourceId != state.activeId) previewMs = null
         val pending = pendingSeek
@@ -186,7 +192,12 @@ class TvPlaybackActivity : BaseMviActivity<ActivityTvPlaybackBinding, TvPlayback
         val isPlaying = isPlayingForControls(state)
         if (!isPlaying) {
             handler.removeCallbacks(hideControls)
-            if (wasPlaying || binding.bottomControls.visibility != View.VISIBLE) showControls(scheduleHide = false)
+            val playbackChanged = previousSourceId != state.activeId || previousState.phase != state.phase ||
+                previousState.error != state.error || previousState.sourceResolving != state.sourceResolving
+            if (wasPlaying || playbackChanged ||
+                (!controlsDismissedByUser && binding.bottomControls.visibility != View.VISIBLE)) {
+                showControls(scheduleHide = false)
+            }
         } else if (!wasPlaying || previousSourceId != state.activeId) {
             if (binding.playlistOverlay.visibility != View.VISIBLE) showControls()
         }
@@ -248,11 +259,31 @@ class TvPlaybackActivity : BaseMviActivity<ActivityTvPlaybackBinding, TvPlayback
     }
 
     private fun showControls(scheduleHide: Boolean = true) {
+        controlsDismissedByUser = false
         binding.topControls.visibility = View.VISIBLE
         binding.bottomControls.visibility = View.VISIBLE
+        controlsBack.isEnabled = true
         binding.hint.setText(R.string.s_tv_preview_controls_hint)
         handler.removeCallbacks(hideControls)
         if (scheduleHide) scheduleHide()
+    }
+
+    private fun hideControlBars(byUser: Boolean) {
+        handler.removeCallbacks(hideControls)
+        if (byUser) {
+            handler.removeCallbacks(seekStep)
+            heldKey = null
+            videoTouchActive = false
+            progressTracking = false
+            binding.progress.cancelTracking()
+            gestureSource = null
+            previewMs = null
+            renderProgress()
+        }
+        controlsDismissedByUser = byUser
+        binding.topControls.visibility = View.GONE
+        binding.bottomControls.visibility = View.GONE
+        controlsBack.isEnabled = false
     }
 
     private fun scheduleHide() {
@@ -293,8 +324,7 @@ class TvPlaybackActivity : BaseMviActivity<ActivityTvPlaybackBinding, TvPlayback
     private fun openPlaylist() {
         handler.removeCallbacks(hideControls)
         if (isPlayingForControls(state)) {
-            binding.topControls.visibility = View.GONE
-            binding.bottomControls.visibility = View.GONE
+            hideControlBars(byUser = false)
         }
         binding.playlistOverlay.visibility = View.VISIBLE
         playlistBack.isEnabled = true
@@ -369,6 +399,7 @@ class TvPlaybackActivity : BaseMviActivity<ActivityTvPlaybackBinding, TvPlayback
                 return true
             }
             MotionEvent.ACTION_MOVE -> {
+                if (!videoTouchActive) return true
                 val dx = event.x - downX
                 val dy = event.y - downY
                 val slop = ViewConfiguration.get(this).scaledTouchSlop
@@ -382,6 +413,7 @@ class TvPlaybackActivity : BaseMviActivity<ActivityTvPlaybackBinding, TvPlayback
                 return true
             }
             MotionEvent.ACTION_UP -> {
+                if (!videoTouchActive) return true
                 videoTouchActive = false
                 if (touchMode == 1) commitSeek(previewMs)
                 else if (TvPreviewSeekMath.opensPlaylist(touchMode, event.y - downY,

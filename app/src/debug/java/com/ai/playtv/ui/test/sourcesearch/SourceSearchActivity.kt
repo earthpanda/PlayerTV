@@ -103,17 +103,10 @@ class SourceSearchActivity : BaseMviActivity<ActivitySourceSearchBinding, Source
             binding.keyboard.addView(cell)
         }
         binding.clear.setOnClickListener { updateQuery("") }
-        binding.delete.setOnClickListener {
-            val value = viewModel.uiState.value.query
-            if (value.isNotEmpty()) {
-                val end = value.length
-                val start = Character.offsetByCodePoints(value, end, -1)
-                updateQuery(value.substring(0, start))
-            }
-        }
+        binding.delete.setOnClickListener { deleteLastCharacter() }
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
-                if (viewModel.uiState.value.query.isNotEmpty()) updateQuery("")
+                if (viewModel.uiState.value.query.isNotEmpty()) deleteLastCharacter()
                 else { isEnabled = false; onBackPressedDispatcher.onBackPressed() }
             }
         })
@@ -129,6 +122,13 @@ class SourceSearchActivity : BaseMviActivity<ActivitySourceSearchBinding, Source
     }
     private fun displays(items: List<SearchRow>) = adapter.currentList == groupResults(items)
     private fun updateQuery(value: String) = viewModel.onEvent(SourceSearchEvent.Query(value))
+    private fun deleteLastCharacter() {
+        val value = viewModel.uiState.value.query
+        if (value.isNotEmpty()) {
+            val start = Character.offsetByCodePoints(value, value.length, -1)
+            updateQuery(value.substring(0, start))
+        }
+    }
     private fun maybeLoadMore(position: Int) {
         val state = viewModel.uiState.value
         if (state.hasMore && !state.loadingMore && !state.pageFailed && !state.searching &&

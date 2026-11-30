@@ -20,9 +20,10 @@ PlayTV 的后续开发以独立的 `earthpanda/PlayerTV` 仓库为准，本目�
 
 ## Gradle 构建进程
 
-- 只在已获授权时构建。构建前检查其他 Gradle 是否正在使用；若正在构建则等待，不中断其他工作。
-- 优先使用 Wrapper 的 `--no-daemon`。构建前后通过 PID、启动时间和父进程核对归属；结束后只清理由本次构建启动且仍存活的进程，不使用 `gradlew --stop` 或按进程名批量结束。
-- PlayTV debug 打包统一使用 `powershell -ExecutionPolicy Bypass -File .\build-playtv.ps1`（需要离线时加 `-Offline`）。构建启用 `-DTest=true`，打包后核对 APK 内双架构库与所选 AAR 一致。直接 Gradle 打包和 Android Studio 默认 Run 触发的打包会提示使用该入口；运行设备时使用该入口生成的 APK，不能把失败或旧 APK 当成新包。仅编译或运行单元测试不触发此打包入口。
+- 只在已获授权时构建。构建前检查其他 Gradle 的工程和输出目录：不共享工程或构建输出的独立项目可并行；使用同一工程或同一 SDK 构建输出的任务应等待，不中断其他工作。无法确认归属或输出是否共享时先核实，不把未知状态当作互不冲突。
+- 优先使用 Wrapper 的 `--no-daemon`，本项目打包入口使用进程内 Kotlin 编译以避免产生可被其他会话复用的编译守护进程。构建前后通过 PID、启动时间和父进程核对归属；结束后只清理由本次构建启动且仍存活的进程，确认退出，不使用 `gradlew --stop` 或按进程名批量结束，不终止其他构建使用的进程。
+- 对 SDK 等独立维护的构建输入，若用户或该能力的已有记录明确其改动属于实验，普通任务且不依赖该实验时使用已验证的已有产物，不等待或自动集成实验；只有本次目标需要实验能力或用户明确要求时才使用实验输入。未提交本身不能自动判为实验，也不能把实验版称为已验证版本；已有产物缺失、不匹配或校验失败时直接报告，不悄悄切换。此规则不允许中断其他会话正在运行的构建，也不把 SDK 编译失败当作使用旧产物的理由。
+- PlayTV debug 打包统一使用 `powershell -ExecutionPolicy Bypass -File .\build-playtv.ps1`（需要离线时加 `-Offline`；依上述规则使用已有 SDK 时加 `-UseExistingSdk`）。SDK 编译失败不得回退旧产物。构建启用 `-DTest=true`，打包后核对 APK 内双架构库与所选 AAR 一致。直接 Gradle 打包和 Android Studio 默认 Run 触发的打包会提示使用该入口；运行设备时使用该入口生成的 APK，不能把失败或旧 APK 当成新包。仅编译或运行单元测试不触发此打包入口。
 
 开始任务先读本文件、[本项目基线](docs/rule/project-context.md) 与 [项目约定](docs/rule/project-conventions.md)。本工程独立维护自己的准则，日常开发以本工程文档为准；原型仅是初始化参考，后续变更不自动同步。
 

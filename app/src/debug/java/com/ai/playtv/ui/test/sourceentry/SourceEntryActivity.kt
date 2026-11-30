@@ -66,9 +66,17 @@ class SourceEntryActivity : BaseMviActivity<ActivitySourceEntryBinding, SourceEn
             isInside(focused, binding.content) -> setSidebarExpanded(false)
         }
     }
-    private val inputBack = object : OnBackPressedCallback(false) {
+    private val homeBack = object : OnBackPressedCallback(true) {
         override fun handleOnBackPressed() {
-            if (imeVisible) keyboard.hide() else binding.sourceTab.requestFocus()
+            when {
+                binding.sourceUrl.isPopupShowing -> binding.sourceUrl.dismissDropDown()
+                imeVisible -> keyboard.hide()
+                isInside(currentFocus, binding.sidebar) || currentFocus === binding.searchTab -> {
+                    isEnabled = false
+                    try { onBackPressedDispatcher.onBackPressed() } finally { isEnabled = true }
+                }
+                else -> currentTabView().requestFocus()
+            }
         }
     }
 
@@ -123,9 +131,8 @@ class SourceEntryActivity : BaseMviActivity<ActivitySourceEntryBinding, SourceEn
         keyboard = KeyboardController(binding.sourceUrl)
         repositoryAdapter = ArrayAdapter(this, android.R.layout.simple_dropdown_item_1line, mutableListOf<String>())
         binding.sourceUrl.setAdapter(repositoryAdapter)
-        onBackPressedDispatcher.addCallback(this, inputBack)
+        onBackPressedDispatcher.addCallback(this, homeBack)
         binding.sourceUrl.setOnFocusChangeListener { _, focused ->
-            inputBack.isEnabled = focused
             if (focused) {
                 keyboard.showAfterLayout(requestFocus = false)
             } else {

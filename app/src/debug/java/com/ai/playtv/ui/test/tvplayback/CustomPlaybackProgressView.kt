@@ -26,6 +26,11 @@ class CustomPlaybackProgressView @JvmOverloads constructor(
 
     init { contentDescription = context.getString(R.string.s_tv_preview_progress_description) }
 
+    fun cancelTracking() {
+        tracking = false
+        parent?.requestDisallowInterceptTouchEvent(false)
+    }
+
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
         val left = 4.pt.toFloat()

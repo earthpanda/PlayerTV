@@ -3,6 +3,8 @@ package com.ai.playtv.ui.test.sourcesearch
 import android.text.TextUtils
 import android.content.Context
 import android.graphics.Color
+import android.graphics.drawable.ColorDrawable
+import android.graphics.drawable.LayerDrawable
 import android.util.TypedValue
 import android.view.KeyEvent
 import android.view.Gravity
@@ -35,9 +37,16 @@ class SourceSearchAdapter(private val onOpen: (SearchRow) -> Unit, private val o
 
     /** Same poster ratio and title style as the search card, without inflating four XML trees on scroll. */
     class SearchResultCard(context: Context) : LinearLayout(context) {
+        private val filledBackground = ColorDrawable(Color.rgb(48, 55, 64))
+        private val emptyBackground = LayerDrawable(arrayOf(
+            ColorDrawable(Color.rgb(48, 55, 64)), ColorDrawable(Color.rgb(66, 73, 82)),
+        )).apply {
+            val inset = 15.pt
+            setLayerInset(1, inset, inset, inset, inset)
+        }
         val poster = ImageView(context).apply {
             id = R.id.poster
-            setBackgroundColor(Color.rgb(48, 55, 64))
+            background = emptyBackground
             scaleType = ImageView.ScaleType.FIT_CENTER
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
         }
@@ -63,6 +72,9 @@ class SourceSearchAdapter(private val onOpen: (SearchRow) -> Unit, private val o
         override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
             poster.layoutParams.height = MeasureSpec.getSize(widthMeasureSpec) * 3 / 2
             super.onMeasure(widthMeasureSpec, heightMeasureSpec)
+        }
+        fun showArtworkBackground(hasArtwork: Boolean) {
+            poster.background = if (hasArtwork) filledBackground else emptyBackground
         }
     }
 
@@ -167,13 +179,16 @@ class SourceSearchAdapter(private val onOpen: (SearchRow) -> Unit, private val o
     }
 
     private fun bindArtwork(card: Card) {
-        card.boundItem?.let { card.artworkJob = artworkLoader?.bind(card.root.poster, it) }
+        card.boundItem?.let {
+            card.artworkJob = artworkLoader?.bind(card.root.poster, it) { card.root.showArtworkBackground(true) }
+        }
     }
 
     private fun clearArtwork(card: Card) {
         card.artworkJob?.cancel()
         card.artworkJob = null
         card.root.poster.setImageDrawable(null)
+        card.root.showArtworkBackground(false)
     }
 
     companion object {
