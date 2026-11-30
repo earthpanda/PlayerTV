@@ -1,6 +1,7 @@
 package com.ai.playtv.service.homecontent
 
 import android.app.Service
+import android.content.ComponentName
 import android.content.Intent
 import android.os.Bundle
 import android.os.Handler
@@ -23,6 +24,8 @@ object HomeContentActions {
     const val CONTINUE_WATCHING = "continue-watching"
     const val RECENT_CHANNEL = "recent-channel"
     const val RECENT_SOURCE = "recent-source"
+    /** Every id the desktop may send; anything else is dropped by [HomeContentActionActivity]. */
+    val ALL = setOf(SHARE_CODE, HISTORY, SEARCH, CONTINUE_WATCHING, RECENT_CHANNEL, RECENT_SOURCE)
     const val SOURCE_ENTRY = "com.ai.playtv.ui.test.sourceentry.SourceEntryActivity"
     const val HOST_PACKAGE = "com.gentv.tv"
 }
@@ -35,10 +38,13 @@ data class HomeContentRequest(
     /** Calling UID of the request; personal content additionally needs its signing certificate trusted. */
     val hostUid: Int,
     val chinese: Boolean,
-    /** Flattened entry Activity that every item opens. */
+    /** Flattened [HomeContentActionActivity] that every actionable item opens. */
     val activity: String,
-    /** The host declared it shows `summary` item images (optional capability, see docs/feature/gentv-desktop-display.md). */
-    val summaryIcon: Boolean,
+    /**
+     * The host declared the optional capability `itemIcon`: items may carry an `icon` (white glyph on
+     * transparent) that it draws as a text card with a large glyph (docs/feature/gentv-desktop-display.md).
+     */
+    val itemIcon: Boolean,
     val shortcuts: List<HomeShortcut>,
 )
 
@@ -84,11 +90,12 @@ class HomeContentService : Service() {
             ?: packageManager.getLaunchIntentForPackage(packageName)
         val component = launch?.component
         val snapshot = if (component != null && component.className == HomeContentActions.SOURCE_ENTRY) {
-            val activity = component.flattenToShortString()
+            // Cards open the action page, which reaches the entry page even when PlayTV is already open.
+            val activity = ComponentName(this, HomeContentActionActivity::class.java).flattenToShortString()
             val shortcuts = shortcuts(chinese)
             val personal = try {
                 (application as? HomeContentSource)?.snapshot(HomeContentRequest(request.sendingUid, chinese, activity,
-                    request.data.getBoolean("summaryIcon", false), shortcuts))
+                    request.data.getBoolean("itemIcon", false), shortcuts))
             } catch (_: RuntimeException) {
                 null // The public shortcuts stay available when the library cannot be read.
             }

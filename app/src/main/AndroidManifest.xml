@@ -27,6 +27,10 @@
             <meta-data android:name="com.gentv.tv.home.CONTENT_SERVICE"
                 android:value="com.ai.playtv.service.homecontent.HomeContentService" />
         </activity>
+        <!-- GenTV desktop card target: hands the card's action to the entry page from its own empty task. -->
+        <activity android:name=".service.homecontent.HomeContentActionActivity" android:exported="true"
+            android:taskAffinity="" android:excludeFromRecents="true" android:noHistory="true"
+            android:theme="@android:style/Theme.NoDisplay" />
         <service android:name=".service.homecontent.HomeContentService" android:exported="true">
             <intent-filter>
                 <action android:name="com.gentv.tv.home.BIND_CONTENT" />

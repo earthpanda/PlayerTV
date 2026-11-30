@@ -15,7 +15,6 @@ import com.ai.playtv.model.storage.artwork.ArtworkSlot
 import com.ai.playtv.ui.test.sourceentry.LiveChannelArt
 import com.ai.playtv.ui.test.sourceentry.MediaTitle
 import com.ai.playtv.ui.test.sourceentry.SourceCardLabel
-import com.ai.playtv.ui.test.sourceentry.TitleCoverArt
 import java.io.File
 import java.net.URI
 import java.security.MessageDigest
@@ -57,12 +56,9 @@ class LibraryHomeContent(private val context: Context, private val library: Home
             val cards = read(SNAPSHOT_BUDGET_MS) { card(it, request.chinese) }
             if (cards != null && cards.any { it != null }) row(request, cards, images) else null
         } else null
-        val result = snapshot ?: if (request.summaryIcon && request.shortcuts.all { HomeCardArt.hasIcon(it.id) }) {
+        val result = snapshot ?: if (request.itemIcon && request.shortcuts.all { HomeCardArt.hasIcon(it.id) }) {
             HomeContentService.summary(request.chinese, JSONArray().apply {
-                request.shortcuts.forEach { shortcut ->
-                    val uri = Uri.parse("content://$authority/icon/${shortcut.id}/$ART_VERSION").also(images::add)
-                    put(HomeContentService.shortcutItem(shortcut, request.activity).put("image", uri.toString()))
-                }
+                request.shortcuts.forEach { shortcut -> put(shortcutItem(request, shortcut, images)) }
             }).put("snapshotId", "playtv-shortcuts-icons-$ART_VERSION")
         } else null
         grant(images)
@@ -144,22 +140,31 @@ class LibraryHomeContent(private val context: Context, private val library: Home
                 .apply { card.progress?.let { put("progress", it) } }
                 .put("activity", request.activity).put("actionId", card.slot))
         }
-        request.shortcuts.forEach { shortcut ->
-            val uri = Uri.parse("content://$authority/card/${shortcut.id}/$ART_VERSION").also(images::add)
-            items.put(HomeContentService.shortcutItem(shortcut, request.activity).put("image", uri.toString()))
-        }
+        request.shortcuts.forEach { shortcut -> items.put(shortcutItem(request, shortcut, images)) }
         return JSONObject().put("protocolMajor", 1)
             .put("snapshotId", "playtv-library-" + token(*cards.map { it?.token.orEmpty() }.toTypedArray()))
             .put("template", "media_row").put("privacy", "personal").put("ttlSeconds", 120)
             .put("title", if (request.chinese) "Gen 视频" else "Gen Video").put("items", items)
     }
 
+    /**
+     * A shortcut item. A host with `itemIcon` gets the glyph alone and draws its own text card (the same
+     * as the empty-library cards); an older host gets the drawn shortcut card as the item image.
+     */
+    private fun shortcutItem(request: HomeContentRequest, shortcut: HomeShortcut, images: MutableList<Uri>): JSONObject {
+        val item = HomeContentService.shortcutItem(shortcut, request.activity)
+        return if (request.itemIcon && HomeCardArt.hasIcon(shortcut.id))
+            item.put("icon", Uri.parse("content://$authority/icon/${shortcut.id}/$ART_VERSION").also(images::add).toString())
+        else item.put("image", Uri.parse("content://$authority/card/${shortcut.id}/$ART_VERSION").also(images::add).toString())
+    }
+
+    // The host shows titles under the cover, so the desktop covers carry none (no generated title card).
     private fun render(card: Card): Bitmap = when (val art = card.art) {
-        is Art.Video -> art.cover?.let(HomeCardArt::cover) ?: TitleCoverArt.render(art.name, context.getString(when (art.category) {
+        is Art.Video -> art.cover?.let(HomeCardArt::cover) ?: HomeCardArt.untitled(art.name, context.getString(when (art.category) {
             LibraryCategory.MOVIE -> R.string.s_cover_kicker_movie
             LibraryCategory.SERIES -> R.string.s_cover_kicker_series
             else -> R.string.s_cover_kicker_other
-        }), HomeCardArt.WIDTH, HomeCardArt.HEIGHT)
+        }))
         is Art.Channel -> LiveChannelArt.render(art.name, HomeCardArt.WIDTH, HomeCardArt.HEIGHT)
         is Art.Source -> HomeCardArt.source(context, art.title)
     }
@@ -212,7 +217,7 @@ class LibraryHomeContent(private val context: Context, private val library: Home
         /** The host gives each image about two seconds. */
         const val IMAGE_BUDGET_MS = 1_200L
         /** Bumped when a card's drawing changes, so the host sees a new path. */
-        const val ART_VERSION = "v1"
+        const val ART_VERSION = "v2"
         val SHORTCUTS = setOf(HomeContentActions.SHARE_CODE, HomeContentActions.HISTORY, HomeContentActions.SEARCH)
         val LIBRARY_SLOTS = listOf(HomeContentActions.CONTINUE_WATCHING, HomeContentActions.RECENT_CHANNEL,
             HomeContentActions.RECENT_SOURCE)
