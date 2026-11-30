@@ -31,8 +31,10 @@ class SourceSearchActivity : BaseMviActivity<ActivitySourceSearchBinding, Source
     private lateinit var artworkLoader: SearchArtworkLoader
     private var renderedQuery: String? = null
     private var resetSelection = false
+    private var groupedSource: List<SearchRow>? = null
+    private var groupedResults: List<List<SearchRow>> = emptyList()
     private val adapter = SourceSearchAdapter({ viewModel.onEvent(SourceSearchEvent.Open(it)) },
-        { (lastKey ?: keyAt(9))?.requestFocus() }, ::maybeLoadMore, ::retryLoadMore)
+        { (lastKey ?: keyAt(9))?.requestFocus() }, ::maybeLoadMore, ::moveDown)
     override fun createViewModelFactory(): ViewModelProvider.Factory = viewModelFactory(viewModelClass) {
         val app = application as SourcePreviewApplication
         SourceSearchViewModel(app.sourceHistory, app.sourceSearchIndex, restoredQuery)
@@ -50,17 +52,20 @@ class SourceSearchActivity : BaseMviActivity<ActivitySourceSearchBinding, Source
     override fun initView() {
         artworkLoader = SearchArtworkLoader(application as SourcePreviewApplication)
         adapter.artworkLoader = artworkLoader
-        binding.results.setNumColumns(4)
-        // Keep up to three rows of detached cards available for reuse during fast focus movement.
-        binding.results.recycledViewPool.setMaxRecycledViews(0, 12)
-        binding.results.setItemViewCacheSize(0)
+        binding.results.setNumColumns(1)
+        // Keep three bound rows nearby and up to three cleared rows in the recycled pool.
+        binding.results.recycledViewPool.setMaxRecycledViews(0, 3)
+        binding.results.setItemViewCacheSize(3)
+        binding.results.itemAnimator = null
         binding.results.adapter = adapter
         binding.results.addOnScrollListener(object : RecyclerView.OnScrollListener() {
             override fun onScrolled(recyclerView: RecyclerView, dx: Int, dy: Int) {
                 if (dy > 0) {
-                    val last = (0 until recyclerView.childCount).maxOfOrNull {
+                    val lastRow = (0 until recyclerView.childCount).maxOfOrNull {
                         recyclerView.getChildAdapterPosition(recyclerView.getChildAt(it))
                     } ?: RecyclerView.NO_POSITION
+                    val last = if (lastRow == RecyclerView.NO_POSITION) lastRow else
+                        minOf((lastRow + 1) * SourceSearchAdapter.COLUMNS - 1, viewModel.uiState.value.rows.lastIndex)
                     if (recyclerView.scrollState == RecyclerView.SCROLL_STATE_DRAGGING && viewModel.uiState.value.pageFailed) {
                         retryLoadMore(last)
                     } else {
@@ -82,7 +87,7 @@ class SourceSearchActivity : BaseMviActivity<ActivitySourceSearchBinding, Source
                 setOnKeyListener { _, code, event ->
                     val state = viewModel.uiState.value
                     if (code == KeyEvent.KEYCODE_DPAD_RIGHT && event.action == KeyEvent.ACTION_DOWN && index % 6 == 5 &&
-                        state.query.isNotBlank() && !state.searching && state.rows.isNotEmpty() && adapter.currentList == state.rows &&
+                        state.query.isNotBlank() && !state.searching && state.rows.isNotEmpty() && displays(state.rows) &&
                         binding.results.visibility == View.VISIBLE) {
                         binding.results.requestFocus()
                     } else if (code == KeyEvent.KEYCODE_DPAD_DOWN && event.action == KeyEvent.ACTION_DOWN && index >= 30) {
@@ -115,6 +120,14 @@ class SourceSearchActivity : BaseMviActivity<ActivitySourceSearchBinding, Source
         keyAt(restoredKey)?.requestFocus()
     }
     private fun keyAt(index: Int): View? = (binding.keyboard.getChildAt(index) as? FrameLayout)?.getChildAt(0)
+    private fun groupResults(items: List<SearchRow>): List<List<SearchRow>> {
+        if (groupedSource !== items) {
+            groupedSource = items
+            groupedResults = items.chunked(SourceSearchAdapter.COLUMNS)
+        }
+        return groupedResults
+    }
+    private fun displays(items: List<SearchRow>) = adapter.currentList == groupResults(items)
     private fun updateQuery(value: String) = viewModel.onEvent(SourceSearchEvent.Query(value))
     private fun maybeLoadMore(position: Int) {
         val state = viewModel.uiState.value
@@ -124,9 +137,36 @@ class SourceSearchActivity : BaseMviActivity<ActivitySourceSearchBinding, Source
     private fun retryLoadMore(position: Int) {
         val state = viewModel.uiState.value
         if (state.pageFailed && state.hasMore && !state.loadingMore && !state.searching &&
-            adapter.currentList == state.rows && position >= 0 && position >= state.rows.size - 8) {
+            displays(state.rows) && position >= 0 && position >= state.rows.size - 8) {
             viewModel.onEvent(SourceSearchEvent.LoadMore)
         }
+    }
+    private fun moveDown(position: Int, firstPress: Boolean): Boolean {
+        if (firstPress) retryLoadMore(position)
+        val state = viewModel.uiState.value
+        if (!displays(state.rows)) return false
+        val nextRow = position / SourceSearchAdapter.COLUMNS + 1
+        val column = position % SourceSearchAdapter.COLUMNS
+        val nextItems = adapter.currentList.getOrNull(nextRow) ?: return false
+        if (column < nextItems.size) return false
+
+        // The next row has fewer cards: use its last actual card, even if the row is off screen.
+        val targetColumn = nextItems.lastIndex
+        val target = nextItems[targetColumn]
+        val sourceFocus = binding.results.findFocus()
+        val focusTarget: (RecyclerView.ViewHolder) -> Unit = { rawHolder ->
+            val holder = rawHolder as? SourceSearchAdapter.Holder
+            if (holder != null && holder.bindingAdapterPosition == nextRow &&
+                displays(viewModel.uiState.value.rows) &&
+                holder.cards[targetColumn].boundItem == target &&
+                (binding.results.findFocus() === sourceFocus || holder.row.hasFocus())) {
+                holder.cards[targetColumn].root.requestFocus()
+            }
+        }
+        val attached = binding.results.findViewHolderForAdapterPosition(nextRow)
+        if (attached != null) focusTarget(attached)
+        else binding.results.setSelectedPositionSmooth(nextRow) { focusTarget(it) }
+        return true
     }
     override fun onResume() {
         super.onResume()
@@ -138,7 +178,7 @@ class SourceSearchActivity : BaseMviActivity<ActivitySourceSearchBinding, Source
         }
         if (renderedQuery != state.query) resetSelection = true
         renderedQuery = state.query
-        adapter.submitList(state.rows) {
+        adapter.submitList(groupResults(state.rows)) {
             if (resetSelection && state.rows.isNotEmpty() && viewModel.uiState.value.query == state.query &&
                 viewModel.uiState.value.rows == state.rows) {
                 resetSelection = false
