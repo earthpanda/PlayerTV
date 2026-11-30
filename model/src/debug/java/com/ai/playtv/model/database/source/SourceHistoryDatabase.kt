@@ -76,10 +76,11 @@ internal class SourceHistoryDatabase(directory: File) : AutoCloseable {
         val itemsBySource = mutableMapOf<String, MutableList<ImportedSource>>()
         db.beginTransactionNonExclusive()
         try {
-            db.rawQuery("SELECT id, input, last_used, partial FROM sources ORDER BY last_used DESC, rowid DESC", null).use { sources ->
+            db.rawQuery("SELECT s.id, s.input, s.last_used, s.partial, m.value FROM sources s LEFT JOIN metadata m ON m.key = 'source_import:' || s.id ORDER BY s.last_used DESC, s.rowid DESC", null).use { sources ->
                 while (sources.moveToNext()) {
                     val id = sources.getString(0)
-                    sourcesById[id] = SourceHistoryEntry(id, sources.getString(1), sources.getLong(2), emptyList(), sources.getInt(3) != 0)
+                    sourcesById[id] = SourceHistoryEntry(id, sources.getString(1), sources.getLong(2), emptyList(), sources.getInt(3) != 0,
+                        if (sources.isNull(4)) null else sources.getString(4).toLongOrNull())
                 }
             }
             db.rawQuery("SELECT source_id, item_id, name, url, kind, channel_id, logo_url, folder FROM items ORDER BY source_id, position", null).use { rows ->
@@ -105,6 +106,9 @@ internal class SourceHistoryDatabase(directory: File) : AutoCloseable {
             }
             if (db.update("sources", values, "id = ?", arrayOf(entry.id)) == 0)
                 db.insertOrThrow("sources", null, values)
+            val importKey = "source_import:${entry.id}"
+            if (entry.importedAtMs == null) db.delete("metadata", "key = ?", arrayOf(importKey))
+            else db.execSQL("INSERT OR REPLACE INTO metadata(key, value) VALUES(?, ?)", arrayOf(importKey, entry.importedAtMs.toString()))
             if (previous == null || previous.items != entry.items) {
                 val itemStatement = db.compileStatement("INSERT OR REPLACE INTO items(source_id, position, item_id, name, url, kind, channel_id, logo_url, search_name, folder) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
                 val nameStatement = db.compileStatement("INSERT OR IGNORE INTO search_names(name, version) VALUES(?, ?)")

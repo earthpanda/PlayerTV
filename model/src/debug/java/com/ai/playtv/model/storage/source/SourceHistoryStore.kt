@@ -98,7 +98,7 @@ class SourceHistoryStore(private val directory: suspend () -> File) {
             maxOf(System.currentTimeMillis(), (entries.maxOfOrNull { it.lastUsedAtMs } ?: 0L) + 1)
                 .also { sessionOrder[normalized] = sessionId to it }
         }
-        val entry = SourceHistoryEntry(id, normalized, timestamp, discovery.items, discovery.partial || failed)
+        val entry = SourceHistoryEntry(id, normalized, timestamp, discovery.items, discovery.partial || failed, timestamp)
         val context = currentCoroutineContext()
         val committed = requireNotNull(database).write(entry, entries.firstOrNull { it.id == id }) { finish ->
             synchronized(sessionCommitLock) {

@@ -11,13 +11,12 @@ import java.security.MessageDigest
  */
 internal object GenTvHostTrust {
     /**
-     * SHA-256 of the GenTV signing certificates trusted for personal content, read from the GenTV APKs
-     * built in this workspace on 2026-11-27: the formal release key ("CN=GenTV Mobile") and the debug
-     * key of this development machine. A GenTV debug build signed elsewhere gets only the public shortcuts.
+     * The official GenTV release certificate and its fixed project debug certificate. Both PlayTV
+     * variants use this list; other signing identities receive only the public shortcuts.
      */
     private val TRUSTED = setOf(
         "8d5b5378f9056880f3036d44bc2f4a48322141fbb8d8bc91951d61a4652d997f",
-        "78bb72cea6b1caabb9094979468634e49e355cef3075291e0b5fd3beebed14cf",
+        "88b8409533707c53011bb80b869869e6d58c400046cc814a09c5f7e07cc8a521",
     )
 
     /** The UID belongs to the GenTV package. */

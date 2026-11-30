@@ -26,7 +26,7 @@ import kotlin.math.max
 object LiveChannelArt {
     private const val LIVE_RED = 0xFFFF4D4F.toInt()
 
-    fun render(name: String, width: Int, height: Int): Bitmap {
+    fun render(name: String, width: Int, height: Int, includeLabels: Boolean = true): Bitmap {
         val title = ChannelTitle.parse(name)
         val palette = CoverArtKit.palette(CoverArtKit.djb2(title.family) + title.step)
         val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
@@ -39,6 +39,7 @@ object LiveChannelArt {
         CoverArtKit.light(canvas, paint, w, h, palette)
         CoverArtKit.ghost(canvas, paint, w, h, title.number ?: title.mark.take(1))
         CoverArtKit.finish(canvas, paint, w, h)
+        if (!includeLabels) return bitmap
 
         val pad = u * 9f
         // LIVE: a red dot with a soft halo, then the word, spaced out.

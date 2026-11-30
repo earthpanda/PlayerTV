@@ -159,8 +159,8 @@ class LibraryHomeContent(private val context: Context, private val library: Home
             LibraryCategory.MOVIE -> R.string.s_cover_kicker_movie
             LibraryCategory.SERIES -> R.string.s_cover_kicker_series
             else -> R.string.s_cover_kicker_other
-        }), HomeCardArt.WIDTH, HomeCardArt.HEIGHT)
-        is Art.Channel -> LiveChannelArt.render(art.name, HomeCardArt.WIDTH, HomeCardArt.HEIGHT)
+        }), HomeCardArt.WIDTH, HomeCardArt.HEIGHT, includeLabels = false)
+        is Art.Channel -> LiveChannelArt.render(art.name, HomeCardArt.WIDTH, HomeCardArt.HEIGHT, includeLabels = false)
         is Art.Source -> HomeCardArt.source(context, art.title)
     }
 
@@ -212,7 +212,7 @@ class LibraryHomeContent(private val context: Context, private val library: Home
         /** The host gives each image about two seconds. */
         const val IMAGE_BUDGET_MS = 1_200L
         /** Bumped when a card's drawing changes, so the host sees a new path. */
-        const val ART_VERSION = "v1"
+        const val ART_VERSION = "v2"
         val SHORTCUTS = setOf(HomeContentActions.SHARE_CODE, HomeContentActions.HISTORY, HomeContentActions.SEARCH)
         val LIBRARY_SLOTS = listOf(HomeContentActions.CONTINUE_WATCHING, HomeContentActions.RECENT_CHANNEL,
             HomeContentActions.RECENT_SOURCE)
