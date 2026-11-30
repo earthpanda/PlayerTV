@@ -19,7 +19,7 @@ import java.util.Locale
  * Shown while the real cover loads and kept when there is none. Typography and gradients only.
  */
 object TitleCoverArt {
-    fun render(name: String, kicker: String, width: Int, height: Int): Bitmap {
+    fun render(name: String, kicker: String, width: Int, height: Int, includeLabels: Boolean = true): Bitmap {
         val title = MediaTitle.parse(name)
         val palette = CoverArtKit.palette(CoverArtKit.djb2(title.title))
         val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
@@ -32,6 +32,7 @@ object TitleCoverArt {
         CoverArtKit.light(canvas, paint, w, h, palette)
         CoverArtKit.ghost(canvas, paint, w, h, title.title.take(1).uppercase(Locale.ROOT))
         CoverArtKit.finish(canvas, paint, w, h)
+        if (!includeLabels) return bitmap
 
         val pad = u * 9f
         // Kicker: an accent rule, then the shelf name spaced out.

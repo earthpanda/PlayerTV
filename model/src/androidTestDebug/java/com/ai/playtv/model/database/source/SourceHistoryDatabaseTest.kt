@@ -60,6 +60,20 @@ class SourceHistoryDatabaseTest : AndroidTestCase() {
         } finally { database.close() }
     }
 
+    fun testImportTimeSurvivesOpeningAndRejectedWrites() {
+        val imported = SourceHistoryEntry("source", "https://example.org/list", 10, listOf(item("one", "One")), false, 10)
+        val database = SourceHistoryDatabase(directory)
+        try {
+            assertTrue(database.write(imported, null) { finish -> finish(); true })
+            val opened = imported.copy(lastUsedAtMs = 20)
+            assertTrue(database.write(opened, imported) { finish -> finish(); true })
+            assertFalse(database.write(opened.copy(importedAtMs = 30), opened) { _ -> false })
+            assertEquals(listOf(opened), database.read())
+        } finally { database.close() }
+        val reopened = SourceHistoryDatabase(directory)
+        try { assertEquals(10L, reopened.read().single().importedAtMs) } finally { reopened.close() }
+    }
+
     fun testSharedNameSurvivesRemovalFromOneSource() {
         val first = SourceHistoryEntry("first", "https://example.org/first", 1, listOf(item("one", "Shared")), false)
         val second = SourceHistoryEntry("second", "https://example.org/second", 2, listOf(item("two", "Shared")), false)
