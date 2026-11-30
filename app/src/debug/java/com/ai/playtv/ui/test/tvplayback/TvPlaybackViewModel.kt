@@ -202,11 +202,12 @@ class TvPlaybackViewModel(private val appContext: Context, private val repositor
                         media = PlayerMediaInfo(info?.videoWidth, info?.videoHeight, info?.videoCodec, info?.frameRate,
                             info?.audioCodec, info?.audioChannels, info?.audioSampleRateHz,
                             snapshot.decoders.firstOrNull { it.video }?.hardware)) }
+                    // Before the end action: playing the next item makes this programme's snapshots stale.
+                    noteProgress(snapshot)
                     if (snapshot.phase == PlaybackPhase.ENDED && endedGeneration != snapshot.generation) {
                         endedGeneration = snapshot.generation
                         onEnded()
                     }
-                    noteProgress(snapshot)
                     setState { copy(phase = snapshot.phase.name, positionMs = snapshot.positionMs,
                         durationMs = snapshot.durationMs, seekable = snapshot.seekable, bufferedPercent = snapshot.bufferedPercent,
                         error = if (unreachable) SOURCE_UNREACHABLE else playbackFailureReason(snapshot.failure),
