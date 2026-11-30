@@ -38,32 +38,32 @@
     <style name="Widget.TvPlaybackPreview.Control" parent="@android:style/Widget.TextView">
         <item name="android:layout_width">wrap_content</item>
         <item name="android:layout_height">wrap_content</item>
-        <item name="android:minWidth">75pt</item>
-        <item name="android:minHeight">30pt</item>
+        <item name="android:minWidth">150pt</item>
+        <item name="android:minHeight">60pt</item>
         <item name="android:gravity">center</item>
-        <item name="android:paddingStart">16pt</item>
-        <item name="android:paddingEnd">16pt</item>
-        <item name="android:paddingTop">8pt</item>
-        <item name="android:paddingBottom">8pt</item>
+        <item name="android:paddingStart">32pt</item>
+        <item name="android:paddingEnd">32pt</item>
+        <item name="android:paddingTop">16pt</item>
+        <item name="android:paddingBottom">16pt</item>
         <item name="android:clickable">true</item>
         <item name="android:focusable">true</item>
         <item name="android:background">@drawable/tv_preview_control_background</item>
         <item name="android:textColor">@color/tv_preview_control_text</item>
-        <item name="android:textSize">12.5pt</item>
+        <item name="android:textSize">25pt</item>
         <item name="android:fontFamily">sans-serif-medium</item>
     </style>
     <!-- Form field on the add-source page: graphite fill, white sheet while focused. -->
     <style name="Widget.TvPreview.Field" parent="@android:style/Widget.EditText">
         <item name="android:layout_width">match_parent</item>
-        <item name="android:layout_height">32pt</item>
+        <item name="android:layout_height">64pt</item>
         <item name="android:singleLine">true</item>
-        <item name="android:paddingStart">12pt</item>
-        <item name="android:paddingEnd">12pt</item>
+        <item name="android:paddingStart">24pt</item>
+        <item name="android:paddingEnd">24pt</item>
         <item name="android:background">@drawable/source_entry_focus_background</item>
         <item name="android:textColor">@color/tv_preview_focus_text</item>
         <item name="android:textColorHint">@color/tv_preview_focus_hint</item>
         <item name="android:fontFamily">sans-serif-medium</item>
-        <item name="android:textSize">12.5pt</item>
+        <item name="android:textSize">25pt</item>
     </style>
     <string name="s_tv_import_hint">输入 GitHub 或 HTTPS 媒体地址</string>
     <string name="s_tv_import_loading">正在解析…</string>

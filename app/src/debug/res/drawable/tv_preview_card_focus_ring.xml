@@ -5,10 +5,10 @@
     xmlns:app="http://schemas.android.com/apk/res-auto">
     <item android:state_focused="true">
         <drawable class="com.ai.playtv.ui.test.ContinuousCornerDrawable" app:ccRadius="@dimen/tv_preview_card_corner"
-            app:ccStrokeWidth="1.5pt" app:ccColor="@color/tv_preview_focus_stroke" />
+            app:ccStrokeWidth="3pt" app:ccColor="@color/tv_preview_focus_stroke" />
     </item>
     <item>
         <drawable class="com.ai.playtv.ui.test.ContinuousCornerDrawable" app:ccRadius="@dimen/tv_preview_card_corner"
-            app:ccStrokeWidth="0.5pt" app:ccColor="@color/tv_preview_hairline" />
+            app:ccStrokeWidth="1pt" app:ccColor="@color/tv_preview_hairline" />
     </item>
 </selector>

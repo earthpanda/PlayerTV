@@ -2,7 +2,7 @@
 <!-- Card shape: the corner of library, search and Emby cards (keep in step with TvPreviewCardTiles.CORNER_PT)
      and the attributes of ContinuousCornerDrawable (rounded rectangle with Apple-style continuous corners). -->
 <resources>
-    <dimen name="tv_preview_card_corner">6pt</dimen>
+    <dimen name="tv_preview_card_corner">12pt</dimen>
     <declare-styleable name="ContinuousCornerDrawable">
         <attr name="ccRadius" format="dimension" />
         <attr name="ccColor" format="color" />

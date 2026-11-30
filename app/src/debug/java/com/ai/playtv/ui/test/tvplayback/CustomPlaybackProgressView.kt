@@ -40,9 +40,9 @@ class CustomPlaybackProgressView @JvmOverloads constructor(
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
         // The inset must match target(): touch positions map onto the same drawn track.
-        val left = 4.pt.toFloat()
+        val left = 8.pt.toFloat()
         val right = (width - left).coerceAtLeast(left)
-        val radius = 2f.pt
+        val radius = 4f.pt
         val center = height / 2f
         paint.color = TRACK
         canvas.drawRoundRect(left, center - radius, right, center + radius, radius, radius, paint)
@@ -55,8 +55,8 @@ class CustomPlaybackProgressView @JvmOverloads constructor(
         if (canSeek) {
             // Playhead: a short white bar, only where a seek target can actually be chosen.
             paint.color = Color.WHITE
-            val half = 1.5f.pt
-            val reach = 8.pt.toFloat()
+            val half = 3f.pt
+            val reach = 16.pt.toFloat()
             canvas.drawRoundRect(head - half, center - reach, head + half, center + reach, half, half, paint)
         }
     }
@@ -90,7 +90,7 @@ class CustomPlaybackProgressView @JvmOverloads constructor(
     private fun target(x: Float): Long? {
         val duration = durationMs ?: return null
         if (!canSeek || duration <= 0 || width <= 0) return null
-        val inset = 4.pt.toFloat()
+        val inset = 8.pt.toFloat()
         return TvPreviewSeekMath.track(x, inset, width, duration)
     }
 }

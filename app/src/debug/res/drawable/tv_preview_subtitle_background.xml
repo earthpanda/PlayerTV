@@ -2,5 +2,5 @@
 <!-- Subtitle backing: a soft translucent plate so white text stays legible over bright pictures. -->
 <shape xmlns:android="http://schemas.android.com/apk/res/android">
     <solid android:color="#8C000000" />
-    <corners android:radius="6pt" />
+    <corners android:radius="12pt" />
 </shape>

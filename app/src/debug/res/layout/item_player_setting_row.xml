@@ -3,23 +3,23 @@
      ‹ › flank the value on the focused row when ◀ ▶ can step it. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent" android:layout_height="wrap_content"
-    android:layout_marginTop="4pt" android:background="@drawable/tv_preview_source_background"
+    android:layout_marginTop="8pt" android:background="@drawable/tv_preview_source_background"
     android:clickable="true" android:focusable="true" android:gravity="center_vertical"
-    android:minHeight="39pt" android:orientation="horizontal" android:paddingStart="11pt" android:paddingEnd="9pt">
+    android:minHeight="78pt" android:orientation="horizontal" android:paddingStart="22pt" android:paddingEnd="18pt">
     <TextView android:id="@+id/setting_label" android:layout_width="0dp" android:layout_height="wrap_content"
         android:layout_weight="1" android:duplicateParentState="true" android:fontFamily="sans-serif-medium"
         android:singleLine="true" android:ellipsize="end"
-        android:textColor="@color/tv_preview_focus_text" android:textSize="12pt" />
+        android:textColor="@color/tv_preview_focus_text" android:textSize="24pt" />
     <TextView android:id="@+id/setting_prev" android:layout_width="wrap_content" android:layout_height="wrap_content"
-        android:paddingStart="6pt" android:paddingEnd="5pt" android:duplicateParentState="true" android:text="‹"
-        android:fontFamily="sans-serif-medium" android:textColor="@color/tv_preview_setting_value" android:textSize="13pt"
+        android:paddingStart="12pt" android:paddingEnd="10pt" android:duplicateParentState="true" android:text="‹"
+        android:fontFamily="sans-serif-medium" android:textColor="@color/tv_preview_setting_value" android:textSize="26pt"
         android:visibility="invisible" />
     <TextView android:id="@+id/setting_value" android:layout_width="wrap_content" android:layout_height="wrap_content"
-        android:maxWidth="150pt" android:duplicateParentState="true" android:fontFamily="sans-serif-medium"
+        android:maxWidth="300pt" android:duplicateParentState="true" android:fontFamily="sans-serif-medium"
         android:singleLine="true" android:ellipsize="end" android:fontFeatureSettings="tnum"
-        android:textColor="@color/tv_preview_setting_value" android:textSize="11pt" />
+        android:textColor="@color/tv_preview_setting_value" android:textSize="22pt" />
     <TextView android:id="@+id/setting_next" android:layout_width="wrap_content" android:layout_height="wrap_content"
-        android:paddingStart="5pt" android:paddingEnd="2pt" android:duplicateParentState="true" android:text="›"
-        android:fontFamily="sans-serif-medium" android:textColor="@color/tv_preview_setting_value" android:textSize="13pt"
+        android:paddingStart="10pt" android:paddingEnd="4pt" android:duplicateParentState="true" android:text="›"
+        android:fontFamily="sans-serif-medium" android:textColor="@color/tv_preview_setting_value" android:textSize="26pt"
         android:visibility="invisible" />
 </LinearLayout>

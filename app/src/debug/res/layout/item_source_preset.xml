@@ -2,6 +2,6 @@
 <!-- Row in the source-address suggestion popup. -->
 <TextView xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent" android:layout_height="wrap_content"
-    android:minHeight="33pt" android:gravity="center_vertical" android:singleLine="true" android:ellipsize="middle"
-    android:paddingStart="9pt" android:paddingEnd="9pt"
-    android:textColor="@color/tv_preview_text_primary" android:textSize="12pt" />
+    android:minHeight="66pt" android:gravity="center_vertical" android:singleLine="true" android:ellipsize="middle"
+    android:paddingStart="18pt" android:paddingEnd="18pt"
+    android:textColor="@color/tv_preview_text_primary" android:textSize="24pt" />

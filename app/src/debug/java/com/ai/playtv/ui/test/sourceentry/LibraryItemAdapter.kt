@@ -62,7 +62,7 @@ class LibraryItemAdapter(private val covers: LibraryCoverLoader, private val liv
     private fun applyFocus(holder: Holder, focused: Boolean, animate: Boolean) {
         val tile = holder.binding.itemTile
         val scale = if (focused) FOCUS_SCALE else 1f
-        val lift = if (focused) 8.pt.toFloat() else 0f
+        val lift = if (focused) 16.pt.toFloat() else 0f
         tile.animate().cancel()
         if (animate) tile.animate().scaleX(scale).scaleY(scale).translationZ(lift).setDuration(200L).start()
         else { tile.scaleX = scale; tile.scaleY = scale; tile.translationZ = lift }
@@ -71,7 +71,7 @@ class LibraryItemAdapter(private val covers: LibraryCoverLoader, private val liv
     private companion object {
         const val FOCUS_SCALE = 1.05f
         /** item_library_item width; the tile is 16:9 of it. */
-        const val TILE_WIDTH_PT = 150
+        const val TILE_WIDTH_PT = 300
         val DIFF = object : DiffUtil.ItemCallback<LibraryItemRow>() {
             override fun areItemsTheSame(old: LibraryItemRow, new: LibraryItemRow) =
                 old.historyId == new.historyId && old.itemId == new.itemId

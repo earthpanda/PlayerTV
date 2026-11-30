@@ -96,7 +96,7 @@ class SourceHistoryAdapter(private val onSelect: (LibrarySourceCard) -> Unit, pr
     private fun applyFocus(holder: Holder, focused: Boolean, animate: Boolean) {
         val tile: View = holder.binding.historyTile
         val scale = if (focused) FOCUS_SCALE else 1f
-        val lift = if (focused) 10.pt.toFloat() else 0f
+        val lift = if (focused) 20.pt.toFloat() else 0f
         tile.animate().cancel()
         if (animate) {
             tile.animate().scaleX(scale).scaleY(scale).translationZ(lift).setDuration(200L).start()
