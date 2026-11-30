@@ -16,7 +16,9 @@ powershell -ExecutionPolicy Bypass -File .\build-playtv.ps1
 
 发布包使用 `powershell -ExecutionPolicy Bypass -File .\build-playtv.ps1 -Release`；离线构建可加 `-Offline`。默认入口构建 debug 包并启用 `-DTest=true`；两种构建均对照 APK 与 SDK AAR 中的 32 位和 64 位原生库。入口允许不共享构建输出的其他工程并行，并等待可识别的同工程或共享 SDK 构建；无法识别归属时按 AGENTS 核实。入口使用单次 Gradle 守护进程和进程内 Kotlin 编译，结束后只清理本次进程。直接 Gradle 打包或 Android Studio 默认 Run 会提示使用该入口；安装时使用本次入口成功生成的 APK。Linux/macOS 的等效打包入口尚未提供。
 
-首次克隆后，debug 包默认使用 Android 本机调试签名，无需项目私钥。若本机已配置项目签名，debug 继续使用该签名，以便覆盖安装现有版本。release 始终需要项目签名。项目签名默认从当前用户目录的 `.android/playtv-signing/` 读取 `playtv.p12` 和 `signing.properties`；也可设置 `PLAYTV_SIGNING_DIR` 指向这两个文件所在的目录。属性文件包含 `storePassword`、`keyPassword` 和 `keyAlias`，私钥及密码不放入仓库；配置不完整时构建会失败，需补齐或移除该配置。不同签名的 APK 无法直接覆盖安装；更换机器时如需继续升级已有版本，应安全迁移原签名。release 入口仍待构建及证书验证。
+首次克隆后，debug 包默认使用 Android 本机调试签名，无需项目私钥。若本机已配置项目签名，debug 继续使用该签名，以便覆盖安装现有版本。release 始终需要项目签名。项目签名默认从当前用户目录的 `.android/playtv-signing/` 读取 `playtv.p12` 和 `signing.properties`；也可设置 `PLAYTV_SIGNING_DIR` 指向这两个文件所在的目录。属性文件包含 `storePassword`、`keyPassword` 和 `keyAlias`，私钥及密码不放入仓库；配置不完整时构建会失败，需补齐或移除该配置。不同签名的 APK 无法直接覆盖安装；更换机器时如需继续升级已有版本，应安全迁移原签名。当前 release 与 debug 共用现有首页、搜索和播放源集，启用代码压缩；实际运行验证见功能记录。
+
+当前应用版本为 `0.1.0`、Android `versionCode` 为 `1`。后续发布需要更新 `app/build.gradle.kts` 中的 `versionName`，并确保每个新发布版本的 `versionCode` 大于之前已发布版本；签名与应用 ID 保持一致才能覆盖升级。
 
 ## 播放 SDK
 
