@@ -40,6 +40,13 @@ class SourceSearchAdapter(private val onOpen: (SearchRow) -> Unit, private val o
     var covers: LibraryCoverLoader? = null
     var kicker: (LibraryCategory) -> String = { "" }
     private var artworkPaused = false
+    private var focusVisualsSuppressed = false
+
+    fun setFocusVisualsSuppressed(results: RecyclerView, suppressed: Boolean) {
+        if (focusVisualsSuppressed == suppressed) return
+        focusVisualsSuppressed = suppressed
+        forEachAttachedCard(results) { it.root.setFocusVisualsSuppressed(suppressed) }
+    }
 
     fun pauseArtwork(results: RecyclerView) {
         artworkPaused = true
@@ -77,6 +84,7 @@ class SourceSearchAdapter(private val onOpen: (SearchRow) -> Unit, private val o
                 view.pivotY = view.height.toFloat()
             }
         }
+        private val focusRing = posterFrame.foreground
         val poster = ImageView(context).apply {
             scaleType = ImageView.ScaleType.CENTER_CROP
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
@@ -103,6 +111,15 @@ class SourceSearchAdapter(private val onOpen: (SearchRow) -> Unit, private val o
             addView(title, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { topMargin = 12.pt })
         }
 
+        fun setFocusVisualsSuppressed(suppressed: Boolean) {
+            posterFrame.foreground = if (suppressed) null else focusRing
+            posterFrame.animate().cancel()
+            val scale = if (!suppressed && hasFocus()) FOCUS_SCALE else 1f
+            posterFrame.scaleX = scale
+            posterFrame.scaleY = scale
+            posterFrame.translationZ = if (!suppressed && hasFocus()) 10.pt.toFloat() else 0f
+        }
+
         override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
             val width = MeasureSpec.getSize(widthMeasureSpec)
             val height = width * 9 / 16
@@ -114,6 +131,7 @@ class SourceSearchAdapter(private val onOpen: (SearchRow) -> Unit, private val o
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): Holder {
         val row = LinearLayout(parent.context).apply {
             orientation = LinearLayout.HORIZONTAL
+            isBaselineAligned = false
             layoutParams = RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
             clipChildren = false
             clipToPadding = false
@@ -138,9 +156,13 @@ class SourceSearchAdapter(private val onOpen: (SearchRow) -> Unit, private val o
                     root.title.isSelected = focused
                     val position = holder.bindingAdapterPosition
                     if (focused && position != RecyclerView.NO_POSITION) onFocused(position * COLUMNS + column)
-                    val scale = if (focused) FOCUS_SCALE else 1f
-                    root.posterFrame.animate().scaleX(scale).scaleY(scale)
-                        .translationZ(if (focused) 10.pt.toFloat() else 0f).setDuration(200).start()
+                    if (focusVisualsSuppressed) {
+                        root.setFocusVisualsSuppressed(true)
+                    } else {
+                        val scale = if (focused) FOCUS_SCALE else 1f
+                        root.posterFrame.animate().scaleX(scale).scaleY(scale)
+                            .translationZ(if (focused) 10.pt.toFloat() else 0f).setDuration(200).start()
+                    }
                 }
                 root.setOnClickListener { card.boundItem?.let(onOpen) }
                 root.setOnKeyListener { _, code, event ->
@@ -175,11 +197,7 @@ class SourceSearchAdapter(private val onOpen: (SearchRow) -> Unit, private val o
                 if (item != null && holder.itemView.isAttachedToWindow) bindArtwork(card)
             }
             val focused = card.root.hasFocus()
-            val poster = card.root.posterFrame
-            poster.animate().cancel()
-            poster.scaleX = if (focused) FOCUS_SCALE else 1f
-            poster.scaleY = poster.scaleX
-            poster.translationZ = if (focused) 10.pt.toFloat() else 0f
+            card.root.setFocusVisualsSuppressed(focusVisualsSuppressed)
             card.root.title.ellipsize = if (focused) TextUtils.TruncateAt.MARQUEE else TextUtils.TruncateAt.END
             card.root.title.isSelected = focused
             card.root.visibility = if (item == null) View.INVISIBLE else View.VISIBLE
@@ -190,7 +208,10 @@ class SourceSearchAdapter(private val onOpen: (SearchRow) -> Unit, private val o
 
     override fun onViewAttachedToWindow(holder: Holder) {
         super.onViewAttachedToWindow(holder)
-        holder.cards.forEach { if (it.cover == null) bindArtwork(it) }
+        holder.cards.forEach {
+            it.root.setFocusVisualsSuppressed(focusVisualsSuppressed)
+            if (it.cover == null) bindArtwork(it)
+        }
     }
 
     override fun onViewDetachedFromWindow(holder: Holder) {
