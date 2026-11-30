@@ -32,6 +32,11 @@ class CustomPlaybackProgressView @JvmOverloads constructor(
 
     init { contentDescription = context.getString(R.string.s_tv_preview_progress_description) }
 
+    fun cancelTracking() {
+        tracking = false
+        parent?.requestDisallowInterceptTouchEvent(false)
+    }
+
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
         // The inset must match target(): touch positions map onto the same drawn track.

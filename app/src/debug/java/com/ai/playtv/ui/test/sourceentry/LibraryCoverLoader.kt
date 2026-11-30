@@ -13,6 +13,8 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.File
+import java.security.MessageDigest
 
 /**
  * Screen-scoped binding of library card covers. Only cards that are bound (on screen or about to
@@ -47,7 +49,7 @@ class LibraryCoverLoader(private val covers: LibraryCoverRepository) : AutoClose
                 if (!covered) view.setImageBitmap(art)
             }
             val file = covers.cover(row.historyId, row.itemId) ?: return@launch
-            val bitmap = withContext(Dispatchers.IO) { BitmapFactory.decodeFile(file.path) } ?: return@launch
+            val bitmap = withContext(Dispatchers.IO) { decodeCover(file) } ?: return@launch
             memory.put(key, bitmap)
             covered = true
             view.setImageBitmap(bitmap)
@@ -67,5 +69,35 @@ class LibraryCoverLoader(private val covers: LibraryCoverRepository) : AutoClose
 
     override fun close() { scope.cancel(); memory.evictAll() }
 
-    private companion object { const val MEMORY_BYTES = 24 * 1024 * 1024 }
+    private companion object {
+        const val MEMORY_BYTES = 24 * 1024 * 1024
+        /**
+         * The "image unavailable" picture some image hosts return instead of a cover, seen in device
+         * caches (161 × 81). Treated as no cover, so the title card stays. Moved here from the former
+         * search artwork loader when the remote search change was merged (2026-11-30).
+         */
+        const val UNAVAILABLE_IMAGE_SHA256 = "9b5936f4006146e4e1e9025b474c02863c0b5614132ad40db4b925a10e8bfbb9"
+
+        fun decodeCover(file: File): Bitmap? {
+            val bitmap = BitmapFactory.decodeFile(file.path) ?: return null
+            if (bitmap.width == 161 && bitmap.height == 81 && sha256(file) == UNAVAILABLE_IMAGE_SHA256) {
+                bitmap.recycle()
+                return null
+            }
+            return bitmap
+        }
+
+        fun sha256(file: File): String {
+            val digest = MessageDigest.getInstance("SHA-256")
+            file.inputStream().use { input ->
+                val buffer = ByteArray(8192)
+                while (true) {
+                    val count = input.read(buffer)
+                    if (count < 0) break
+                    digest.update(buffer, 0, count)
+                }
+            }
+            return digest.digest().joinToString("") { "%02x".format(it) }
+        }
+    }
 }

@@ -3,7 +3,7 @@
 机器可读的真实声明在 [版本目录](../../gradle/libs.versions.toml)、根/四模块 Gradle 与 [settings](../../settings.gradle.kts)。初始化记录见 [.template-lock.json](../../.template-lock.json)，不引用外部原工程。
 
 - 模板版本：0.4.0；能力：none；工具库：com.blankj:utilcodex:1.31.1。
-- 播放器：`com.ai.media:playback-android`，仅声明在 app；从 PlayTV 内 `sdk-maven` 仓库解析。打包后校验 APK 的 `arm64-v8a` 和 `armeabi-v7a` 库与选中 AAR 一致；具体命令与进程边界见 AGENTS。SDK 存在时需准备两个 ABI 的开发库，脚本不会自动下载。SDK 候选最低 API 26，设备验证状态以功能记录为准。
+- 播放器：`com.ai.media:playback-android`，仅声明在 app；从 PlayTV 内 `sdk-maven` 仓库解析。实验输入与已有产物的选择及 `-UseExistingSdk` 的适用条件见 AGENTS。打包后校验 APK 的 `arm64-v8a` 和 `armeabi-v7a` 库与选中 AAR 一致；具体命令与进程边界见 AGENTS。需要发布 SDK 时需准备两个 ABI 的开发库，脚本不会自动下载。SDK 候选最低 API 26，设备验证状态以功能记录为准。
 - 初始化时 AAR `fb04deaa5f3bb147915dcf5da98bb74ffcb9b7500f303b90df20d4e95077453d` 是历史 arm64 产物，并非当前打包来源或验收证明。正式分发仍需独立版本和验收。
 - 构建组合：AGP/Kotlin 见版本目录；Gradle 8.13、JDK 17、compile/target/min SDK 35/35/26。
 - Gradle 版本采用 AGP 8.13 文档给出的默认/最低 8.13；并非复制源项目的 Wrapper 9.2.1。完整组合尚未构建验证。

@@ -84,9 +84,22 @@ class SourceEntryActivity : BaseMviActivity<ActivitySourceEntryBinding, SourceEn
     private lateinit var shelves: Map<LibraryCategory, Pair<ViewLibraryShelfBinding, LibraryItemAdapter>>
     private lateinit var repositoryAdapter: ArrayAdapter<String>
     private var repositorySuggestions = emptyList<String>()
-    private val inputBack = object : OnBackPressedCallback(false) {
+    /**
+     * Back on the home page (merged from the remote "refine back navigation" change, adapted to the
+     * top-tab layout): close the address suggestions, then the keyboard; from the content move focus
+     * to the current tab; on the top bar leave the page as usual.
+     */
+    private val homeBack = object : OnBackPressedCallback(true) {
         override fun handleOnBackPressed() {
-            if (imeVisible) keyboard.hide() else binding.sourceTab.requestFocus()
+            when {
+                binding.sourceUrl.isPopupShowing -> binding.sourceUrl.dismissDropDown()
+                imeVisible -> keyboard.hide()
+                topBarHasFocus() -> {
+                    isEnabled = false
+                    try { onBackPressedDispatcher.onBackPressed() } finally { isEnabled = true }
+                }
+                else -> currentTabView().requestFocus()
+            }
         }
     }
 
@@ -148,11 +161,10 @@ class SourceEntryActivity : BaseMviActivity<ActivitySourceEntryBinding, SourceEn
         keyboard = KeyboardController(binding.sourceUrl)
         repositoryAdapter = ArrayAdapter(this, R.layout.item_source_preset, mutableListOf<String>())
         binding.sourceUrl.setAdapter(repositoryAdapter)
-        onBackPressedDispatcher.addCallback(this, inputBack)
+        onBackPressedDispatcher.addCallback(this, homeBack)
         // Moving through the field with the remote must not raise the keyboard over the page; OK on the
         // field (or on the "repository link" switch) opens it, leaving focus brings it down.
         binding.sourceUrl.setOnFocusChangeListener { _, focused ->
-            inputBack.isEnabled = focused
             if (!focused) keyboard.hide()
         }
         binding.sourceUrl.setOnClickListener { keyboard.showAfterLayout(requestFocus = false) }
