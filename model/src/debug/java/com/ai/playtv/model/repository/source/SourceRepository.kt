@@ -14,6 +14,7 @@ import kotlin.coroutines.coroutineContext
 
 /** Page-scoped, bounded discovery. Results are candidates, not playback guarantees. */
 class SourceRepository(private val service: GithubSourceService) {
+    private companion object { val README_FOLDER = listOf("README.md") }
     private val maxText = 1024 * 1024
     private val maxItems = MAX_IMPORTED_SOURCES
     private val maxMarkdown = 12
@@ -96,7 +97,7 @@ class SourceRepository(private val service: GithubSourceService) {
                     clipped
                 }
                 if (found.isNotEmpty()) onUpdate(initial)
-                for (link in jsonLinks) scanner.scan(link)
+                for (link in jsonLinks) scanner.scan(link, folder = listOf(fileName(link)))
                 return bounded(origin, found, initial.partial || scanner.partial, references).also { onUpdate(it) }
             }
         }
@@ -108,6 +109,15 @@ class SourceRepository(private val service: GithubSourceService) {
 
     /** Resolve redirects again at selection time so temporary signed targets are not saved. */
     suspend fun playbackUrl(url: String): String = fetch(SourceRules.checkedUrl(url).toString(), false).finalUrl
+
+    /**
+     * Opens [url] once and closes it unread. Returns normally when the server answered with any status;
+     * throws the transport failure when no connection was made.
+     */
+    suspend fun probe(url: String) {
+        val response = service.content(SourceRules.checkedUrl(url).toString())
+        withContext(NonCancellable + Dispatchers.IO) { response.body()?.close(); response.errorBody()?.close() }
+    }
 
     /** Ordered discovery: raw README, repository API, then the rendered README article. */
     private suspend fun repository(owner: String, repo: String, onUpdate: suspend (SourceDiscovery) -> Unit,
@@ -144,6 +154,25 @@ class SourceRepository(private val service: GithubSourceService) {
             return rawRoot + "<default>/" + url.removePrefix(prefix)
         }
         fun seen(url: String, existing: List<String>): Boolean = existing.any { canonical(it) == canonical(url) }
+        /** Path of [url] inside this repository (any ref), or null when it points elsewhere. */
+        fun repoPath(url: String): List<String>? {
+            val uri = try { URI(url) } catch (_: java.net.URISyntaxException) { return null }
+            val segments = uri.path.orEmpty().split('/').filter { it.isNotEmpty() }
+            val refStart = when {
+                uri.host.equals("raw.githubusercontent.com", true) -> 2
+                uri.host.equals("github.com", true) && segments.getOrNull(2) in setOf("blob", "raw") -> 3
+                else -> return null
+            }
+            // A ref is one segment ("main", "HEAD") or a full "refs/heads/<branch>" / "refs/tags/<tag>".
+            val fullRef = segments.getOrNull(refStart) == "refs" && segments.getOrNull(refStart + 1) in setOf("heads", "tags")
+            val skip = refStart + if (fullRef) 3 else 1
+            if (segments.size <= skip || !segments[0].equals(owner, true) || !segments[1].equals(repo, true)) return null
+            return segments.drop(skip)
+        }
+        /** Folder an entry linked from [context] lands in: its own directory when it is a file of this repository. */
+        fun fileFolder(url: String, context: List<String>): List<String> = repoPath(url)?.dropLast(1) ?: context
+        /** Folder a list file opens as: its repository path, or the linking document's folder plus its name. */
+        fun listFolder(url: String, context: List<String>): List<String> = repoPath(url) ?: (context + fileName(url))
         fun isList(path: String): Boolean = listOf(".m3u", ".m3u8", ".mpd", ".txt").any { path.endsWith(it, true) }
         fun isTs(path: String): Boolean = path.endsWith(".ts", true)
         fun add(source: ImportedSource): Boolean {
@@ -175,7 +204,7 @@ class SourceRepository(private val service: GithubSourceService) {
             if (changed) publish()
             clipped
         }
-        suspend fun processLinks(links: List<String>) {
+        suspend fun processLinks(links: List<String>, context: List<String>) {
             val lists = mutableListOf<String>()
             val transport = mutableListOf<String>()
             val json = mutableListOf<String>()
@@ -186,7 +215,7 @@ class SourceRepository(private val service: GithubSourceService) {
                     SourceRules.isJson(path) -> json.add(link)
                     isList(path) -> lists.add(link)
                     isTs(path) -> transport.add(link)
-                    else -> if (add(item(link, SourceKind.UNKNOWN))) added = true
+                    else -> if (add(item(link, SourceKind.UNKNOWN).copy(folder = SourceFolders.clean(fileFolder(link, context))))) added = true
                 }
             }
             if (added) publish()
@@ -199,7 +228,7 @@ class SourceRepository(private val service: GithubSourceService) {
                 try {
                     val probe = withTimeoutOrNull(5_000L) { fetch(url, true, probeTransport = true) }
                     if (probe == null) partial = true
-                    else if (probe.isTransportStream && add(item(url, SourceKind.MEDIA))) publish()
+                    else if (probe.isTransportStream && add(item(url, SourceKind.MEDIA).copy(folder = SourceFolders.clean(fileFolder(url, context))))) publish()
                 } catch (e: IOException) { partial = true }
             }
             for (url in lists) {
@@ -214,7 +243,10 @@ class SourceRepository(private val service: GithubSourceService) {
                     if (found == null) { partial = true; continue }
                     verifiedEmpty = verifiedEmpty || found.emptyVerified
                     var changed = false
-                    found.items.forEach { if (add(it)) changed = true }
+                    // A list address that turned out to be one stream is a file, not a folder.
+                    val single = found.items.singleOrNull()?.takeIf { it.kind != SourceKind.UNKNOWN }
+                    if (single != null) { if (add(single.copy(folder = SourceFolders.clean(fileFolder(url, context))))) changed = true }
+                    else found.items.forEach { if (add(it.under(listFolder(url, context)))) changed = true }
                     partial = partial || found.partial
                     references.addAll(found.references)
                     if (changed) publish()
@@ -224,7 +256,7 @@ class SourceRepository(private val service: GithubSourceService) {
             for (url in json) {
                 coroutineContext.ensureActive()
                 if (results.size >= maxItems) { partial = true; break }
-                jsonScanner.scan(url)
+                jsonScanner.scan(url, folder = listFolder(url, context))
                 partial = partial || jsonScanner.partial
                 verifiedEmpty = verifiedEmpty || (jsonScanner.recognized && !jsonScanner.partial)
             }
@@ -234,11 +266,12 @@ class SourceRepository(private val service: GithubSourceService) {
             val fetched = fetch(url, true)
             scannedDocuments.add(url)
             partial = partial || fetched.truncated
+            val folder = listFolder(url, emptyList())
             fetched.text?.let { text ->
                 references.addAll(SourceRules.referenceKinds(text))
                 if (collectLinks) linkedPages.addAll(SourceRules.linkedPages(text, URI(fetched.finalUrl), html = false))
-                processLinks(SourceRules.markdownLinks(text, URI(fetched.finalUrl)))
-                processLinks(SourceRules.markdownJsonLinks(text, URI(fetched.finalUrl)))
+                processLinks(SourceRules.markdownLinks(text, URI(fetched.finalUrl)), folder)
+                processLinks(SourceRules.markdownJsonLinks(text, URI(fetched.finalUrl)), folder)
             }
         }
 
@@ -266,9 +299,10 @@ class SourceRepository(private val service: GithubSourceService) {
                             val uri = SourceRules.checkedUrl(url)
                             val parts = uri.path.orEmpty().trim('/').split('/').filter { it.isNotEmpty() }
                             if (uri.host.equals("github.com", true) && parts.size == 2) {
+                                val linked = README_FOLDER + "${parts[0]}/${parts[1].removeSuffix(".git")}"
                                 val found = repository(parts[0], parts[1].removeSuffix(".git"), { update ->
                                     var changed = false
-                                    update.items.forEach { if (add(it)) changed = true }
+                                    update.items.forEach { if (add(it.under(linked))) changed = true }
                                     partial = partial || update.partial
                                     references.addAll(update.references)
                                     rateLimited = rateLimited || update.rateLimited
@@ -278,11 +312,12 @@ class SourceRepository(private val service: GithubSourceService) {
                                 verifiedEmpty = verifiedEmpty || found.emptyVerified
                             } else {
                                 val normalized = normalizeGithubFile(uri)
+                                val pageFolder = README_FOLDER + fileName(normalized)
                                 val page = fetch(normalized, true)
                                 partial = partial || page.truncated
                                 if (page.text == null) {
                                     if (page.isMedia) {
-                                        if (add(item(normalized, SourceKind.MEDIA))) publish()
+                                        if (add(item(normalized, SourceKind.MEDIA).copy(folder = README_FOLDER))) publish()
                                     } else partial = true
                                 }
                                 page.text?.let { content ->
@@ -290,28 +325,28 @@ class SourceRepository(private val service: GithubSourceService) {
                                     val base = URI(page.finalUrl)
                                     when {
                                         page.isJson -> {
-                                            jsonScanner.scan(normalized, initial = page)
+                                            jsonScanner.scan(normalized, initial = page, folder = pageFolder)
                                             partial = partial || jsonScanner.partial
                                             verifiedEmpty = verifiedEmpty || (jsonScanner.recognized && !jsonScanner.partial)
                                         }
-                                        page.isHtml -> processLinks(SourceRules.htmlSourceLinks(content, base))
+                                        page.isHtml -> processLinks(SourceRules.htmlSourceLinks(content, base), pageFolder)
                                         content.trimStart('\uFEFF', ' ', '\n', '\r', '\t').startsWith("#EXTM3U", true) -> {
                                             val kind = SourceRules.kind(content)
                                             if (kind != SourceKind.UNKNOWN) {
-                                                if (add(item(normalized, kind))) publish()
+                                                if (add(item(normalized, kind).copy(folder = README_FOLDER))) publish()
                                             } else {
                                                 val text = if (page.truncated) content.substringBeforeLast('\n', "") else content
                                                 val playlist = SourceRules.playlist(base, text)
                                                 verifiedEmpty = verifiedEmpty || (!page.truncated && !playlist.skipped && playlist.items.isEmpty())
                                                 var changed = false
-                                                playlist.items.forEach { if (add(it)) changed = true }
+                                                playlist.items.forEach { if (add(it.under(pageFolder))) changed = true }
                                                 partial = partial || playlist.skipped
                                                 if (changed) publish()
                                             }
                                         }
                                         else -> {
-                                            processLinks(SourceRules.markdownLinks(content, base))
-                                            processLinks(SourceRules.markdownJsonLinks(content, base))
+                                            processLinks(SourceRules.markdownLinks(content, base), pageFolder)
+                                            processLinks(SourceRules.markdownJsonLinks(content, base), pageFolder)
                                         }
                                     }
                                 }
@@ -342,7 +377,7 @@ class SourceRepository(private val service: GithubSourceService) {
                         .filter { it.type == "blob" && it.path != null }
                     partial = partial || tree.truncated != false
                     val media = files.filter { SourceRules.candidate(it.path!!) && !isList(it.path!!) && !isTs(it.path!!) }
-                    processLinks(media.map { raw(defaultBranch, it.path!!) })
+                    processLinks(media.map { raw(defaultBranch, it.path!!) }, emptyList())
                     val markdown = files.filter { SourceRules.isMarkdown(it.path!!) }
                     if (markdown.size > maxMarkdown) partial = true
                     for (entry in markdown.take(maxMarkdown)) {
@@ -354,7 +389,7 @@ class SourceRepository(private val service: GithubSourceService) {
                     }
                     val remaining = files.filter { isList(it.path!!) || isTs(it.path!!) || SourceRules.isJson(it.path!!) }
                         .map { raw(defaultBranch, it.path!!) }
-                    processLinks(remaining)
+                    processLinks(remaining, emptyList())
                 } catch (e: IOException) {
                     apiFailure = e; partial = true
                 } catch (e: retrofit2.HttpException) {
@@ -374,8 +409,8 @@ class SourceRepository(private val service: GithubSourceService) {
                     val page = fetch("https://github.com/$owner/$repo", true)
                     partial = partial || page.truncated
                     page.text?.let { html ->
-                        processLinks(SourceRules.githubReadmeHtmlLinks(html, URI(page.finalUrl)))
-                        processLinks(SourceRules.githubReadmeHtmlJsonLinks(html, URI(page.finalUrl), URI(raw("HEAD", "README.md"))))
+                        processLinks(SourceRules.githubReadmeHtmlLinks(html, URI(page.finalUrl)), README_FOLDER)
+                        processLinks(SourceRules.githubReadmeHtmlJsonLinks(html, URI(page.finalUrl), URI(raw("HEAD", "README.md"))), README_FOLDER)
                     }
                 } catch (e: IOException) { partial = true }
                 catch (e: retrofit2.HttpException) { partial = true }
@@ -421,11 +456,13 @@ class SourceRepository(private val service: GithubSourceService) {
         var recognized = false
             private set
 
-        private suspend fun deliver(batch: List<ImportedSource>) {
-            if (emit(batch)) partial = true
+        private suspend fun deliver(batch: List<ImportedSource>, folder: List<String>) {
+            if (emit(batch.map { it.under(folder) })) partial = true
         }
 
-        suspend fun scan(url: String, depth: Int = 0, initial: Fetched? = null, required: Boolean = false) {
+        /** Items found through [url] land in [folder]; lists and nested JSON it references open as sub-folders. */
+        suspend fun scan(url: String, depth: Int = 0, initial: Fetched? = null, required: Boolean = false,
+            folder: List<String> = emptyList()) {
             coroutineContext.ensureActive()
             if (full()) { partial = true; return }
             if (depth > 3) { partial = true; return }
@@ -456,11 +493,12 @@ class SourceRepository(private val service: GithubSourceService) {
                         catch (_: IllegalArgumentException) { partial = true; continue }
                         catch (_: java.net.URISyntaxException) { partial = true; continue }
                     val path = target.path.orEmpty()
+                    val nested = folder + (reference.name?.trim()?.takeIf { it.isNotEmpty() } ?: fileName(target.toString()))
                     when {
-                        SourceRules.isJson(path) -> scan(target.toString(), depth + 1)
+                        SourceRules.isJson(path) -> scan(target.toString(), depth + 1, folder = nested)
                         !reference.live && !SourceRules.candidate(path) && path.substringAfterLast('/').contains('.').not() ->
-                            scan(target.toString(), depth + 1)
-                        reference.live || SourceRules.candidate(path) -> scanLive(target, reference.name)
+                            scan(target.toString(), depth + 1, folder = nested)
+                        reference.live || SourceRules.candidate(path) -> scanLive(target, reference.name, folder)
                         else -> partial = true
                     }
                 }
@@ -470,14 +508,14 @@ class SourceRepository(private val service: GithubSourceService) {
             }
         }
 
-        private suspend fun scanLive(uri: URI, name: String?) {
+        private suspend fun scanLive(uri: URI, name: String?, folder: List<String>) {
             val url = uri.toString()
             val path = uri.path.orEmpty()
             val list = listOf(".m3u", ".m3u8", ".mpd", ".txt").any { path.endsWith(it, true) }
             fun named(kind: SourceKind): ImportedSource = item(url, kind).let { source ->
                 source.copy(name = name?.trim()?.takeIf { it.isNotEmpty() }?.take(256) ?: source.name)
             }
-            if (!list && SourceRules.candidate(path)) { deliver(listOf(named(SourceKind.MEDIA))); return }
+            if (!list && SourceRules.candidate(path)) { deliver(listOf(named(SourceKind.MEDIA)), folder); return }
             if (!lists.add(canonical(url))) return
             if (lists.size > 8) { partial = true; return }
             try {
@@ -486,17 +524,18 @@ class SourceRepository(private val service: GithubSourceService) {
                 partial = partial || fetched.truncated
                 val content = if (fetched.truncated) fetched.text.substringBeforeLast('\n', "") else fetched.text
                 val kind = SourceRules.kind(content)
+                val listFolder = folder + (name?.trim()?.takeIf { it.isNotEmpty() } ?: fileName(url))
                 if (kind != SourceKind.UNKNOWN) {
-                    deliver(listOf(named(kind)))
+                    deliver(listOf(named(kind)), folder)
                 } else {
                     val parsed = SourceRules.playlist(URI(fetched.finalUrl), content,
                         txt = !content.trimStart('\uFEFF', ' ', '\n', '\r', '\t').startsWith("#EXTM3U", true))
                     partial = partial || fetched.truncated || parsed.skipped
-                    if (parsed.items.isNotEmpty()) deliver(parsed.items.take(1))
+                    if (parsed.items.isNotEmpty()) deliver(parsed.items.take(1), listFolder)
                     for (batch in parsed.items.drop(1).chunked(50)) {
                         coroutineContext.ensureActive()
                         if (full()) { partial = true; break }
-                        deliver(batch)
+                        deliver(batch, listFolder)
                     }
                 }
             } catch (_: IOException) { partial = true }
@@ -562,12 +601,17 @@ class SourceRepository(private val service: GithubSourceService) {
         val uri = SourceRules.checkedUrl(url)
         return ImportedSource(url, uri.path.substringAfterLast('/').ifEmpty { uri.host }, url, kind)
     }
+    private fun fileName(url: String): String = try {
+        URI(url).let { uri -> uri.path.orEmpty().substringAfterLast('/').ifEmpty { uri.host.orEmpty() } }
+    } catch (_: java.net.URISyntaxException) { "" }
+
+    /** Every returned item has a folder; one found directly by the scanned address sits at the root. */
     private fun bounded(origin: SourceOrigin, items: List<ImportedSource>, incomplete: Boolean, references: Set<ReferenceKind>,
         rateLimited: Boolean = false, emptyVerified: Boolean = false): SourceDiscovery {
         val kept = mutableListOf<ImportedSource>()
         for (item in items) {
             if (kept.size >= maxItems) break
-            kept.add(item.copy(name = item.name.take(256)))
+            kept.add(item.copy(name = item.name.take(256), folder = SourceFolders.clean(item.folder.orEmpty())))
         }
         return SourceDiscovery(origin, kept, incomplete || kept.size < items.size, references, rateLimited,
             emptyVerified = emptyVerified && kept.isEmpty() && !incomplete && !rateLimited)

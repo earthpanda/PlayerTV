@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- GenTV desktop shortcut icon: search, a magnifier. Original line artwork from the approved desktop mockup, added to the
+     repository at the user's request (2026-11-30; see docs/rule/design-resource-map.md). White strokes on a
+     48-unit grid; drawn large on the desktop card (HomeCardArt), so the stroke is thin in grid units. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+    <path android:pathData="M9,21 A12,12 0 1 0 33,21 A12,12 0 1 0 9,21 Z" android:strokeColor="#FFFFFFFF" android:strokeWidth="0.55"
+        android:strokeLineCap="round" android:strokeLineJoin="round" />
+    <path android:pathData="M30,30 L38.5,38.5" android:strokeColor="#FFFFFFFF" android:strokeWidth="0.55"
+        android:strokeLineCap="round" android:strokeLineJoin="round" />
+</vector>

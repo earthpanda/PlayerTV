@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Card outline/clip shape with Apple-style continuous corners (see TvPreviewCardTiles.CORNER_PT); the
+     fill is replaced per item at bind time. -->
+<drawable xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    class="com.ai.playtv.ui.test.ContinuousCornerDrawable"
+    app:ccRadius="@dimen/tv_preview_card_corner" app:ccColor="@color/tv_preview_surface" />

@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Source disk page: eyebrow, source title, the current path (or the file total at the root) with
+     the update status on the right; the grid of folders then files, or a centred message stage. -->
+<androidx.constraintlayout.widget.ConstraintLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:background="@drawable/tv_preview_home_background" android:descendantFocusability="afterDescendants">
+
+    <TextView android:id="@+id/eyebrow" android:layout_width="0dp" android:layout_height="wrap_content"
+        android:layout_marginStart="34pt" android:layout_marginTop="24pt" android:layout_marginEnd="34pt"
+        android:singleLine="true" android:ellipsize="end" android:fontFamily="sans-serif-medium"
+        android:text="@string/s_browse_eyebrow"
+        android:textColor="@color/tv_preview_text_secondary" android:textSize="10pt"
+        app:layout_constraintStart_toStartOf="parent" app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintTop_toTopOf="parent" />
+    <TextView android:id="@+id/title" android:layout_width="0dp" android:layout_height="wrap_content"
+        android:layout_marginTop="2pt" android:singleLine="true" android:ellipsize="end"
+        android:fontFamily="sans-serif-medium" android:textColor="@color/tv_preview_text_primary" android:textSize="22pt"
+        app:layout_constraintStart_toStartOf="@id/eyebrow" app:layout_constraintEnd_toEndOf="@id/eyebrow"
+        app:layout_constraintTop_toBottomOf="@id/eyebrow" />
+    <TextView android:id="@+id/path" android:layout_width="0dp" android:layout_height="wrap_content"
+        android:layout_marginTop="3pt" android:layout_marginEnd="16pt" android:singleLine="true" android:ellipsize="start"
+        android:fontFamily="sans-serif-medium" android:textColor="@color/tv_preview_text_tertiary" android:textSize="10pt"
+        app:layout_constraintStart_toStartOf="@id/eyebrow" app:layout_constraintEnd_toStartOf="@id/status"
+        app:layout_constraintTop_toBottomOf="@id/title" />
+    <TextView android:id="@+id/status" android:layout_width="wrap_content" android:layout_height="wrap_content"
+        android:maxWidth="360pt" android:singleLine="true" android:ellipsize="end"
+        android:fontFamily="sans-serif-medium" android:textColor="@color/tv_preview_text_secondary" android:textSize="9pt"
+        app:layout_constraintEnd_toEndOf="@id/eyebrow" app:layout_constraintBaseline_toBaselineOf="@id/path" />
+
+    <androidx.leanback.widget.VerticalGridView android:id="@+id/grid" android:layout_width="0dp"
+        android:layout_height="0dp" android:layout_marginTop="10pt"
+        android:paddingStart="34pt" android:paddingEnd="20pt" android:paddingTop="12pt" android:paddingBottom="24pt"
+        android:clipToPadding="false" android:clipChildren="false"
+        app:layout_constraintStart_toStartOf="parent" app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintTop_toBottomOf="@id/path" app:layout_constraintBottom_toBottomOf="parent" />
+
+    <LinearLayout android:id="@+id/stage" android:layout_width="wrap_content" android:layout_height="wrap_content"
+        android:gravity="center_horizontal" android:orientation="vertical"
+        app:layout_constraintStart_toStartOf="parent" app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintTop_toBottomOf="@id/path" app:layout_constraintBottom_toBottomOf="parent">
+        <com.ai.playtv.view.loading.CustomLoadingView android:id="@+id/loading"
+            android:layout_width="wrap_content" android:layout_height="wrap_content" />
+        <TextView android:id="@+id/message" android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:maxWidth="420pt" android:gravity="center" android:fontFamily="sans-serif-medium"
+            android:textColor="@color/tv_preview_text_secondary" android:textSize="12pt" />
+    </LinearLayout>
+</androidx.constraintlayout.widget.ConstraintLayout>

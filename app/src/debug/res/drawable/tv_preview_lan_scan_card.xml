@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Phone hand-off "scan" card (share-code receiver style): brighter of the two cards. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android">
+    <solid android:color="#17FFFFFF" />
+    <stroke android:width="0.5pt" android:color="#24FFFFFF" />
+    <corners android:radius="10pt" />
+</shape>

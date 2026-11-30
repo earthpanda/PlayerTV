@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Read-only playback facts, one line per stream. Focusable only so the list can scroll to it. -->
+<TextView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/setting_info" android:layout_width="match_parent" android:layout_height="wrap_content"
+    android:layout_marginTop="4pt" android:background="@drawable/tv_preview_setting_info_background"
+    android:focusable="true" android:fontFamily="sans-serif-medium" android:fontFeatureSettings="tnum"
+    android:lineSpacingExtra="4pt" android:paddingStart="11pt" android:paddingTop="8pt" android:paddingEnd="11pt"
+    android:paddingBottom="8pt" android:textColor="@color/tv_preview_text_body" android:textSize="10pt" />

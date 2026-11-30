@@ -1,9 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">
-    <application android:name=".SourcePreviewApplication" tools:replace="android:name">
+    <application android:name=".SourcePreviewApplication" tools:replace="android:name"
+        android:networkSecurityConfig="@xml/tv_preview_network_security">
         <activity android:name=".ui.test.sample.SampleActivity" tools:node="remove" />
         <activity android:name=".ui.test.tvplayback.TvPlaybackActivity" android:exported="false" android:screenOrientation="landscape" />
         <activity android:name=".ui.test.sourcesearch.SourceSearchActivity" android:exported="false" android:screenOrientation="landscape" />
+        <activity android:name=".ui.test.embybrowse.EmbyBrowseActivity" android:exported="false" android:screenOrientation="landscape" />
+        <activity android:name=".ui.test.sourcebrowse.SourceBrowseActivity" android:exported="false" android:screenOrientation="landscape" />
         <activity android:name=".ui.test.sourceentry.ShareSourceImportActivity" android:exported="true"
             android:excludeFromRecents="true" android:theme="@android:style/Theme.NoDisplay" />
         <activity android:name=".ui.test.sourceentry.SourceEntryActivity" android:exported="true" android:screenOrientation="landscape">
@@ -16,5 +19,9 @@
             <meta-data android:name="com.gentv.tv.home.CONTENT_SERVICE"
                 android:value="com.ai.playtv.service.homecontent.HomeContentService" />
         </activity>
+        <!-- GenTV desktop card images: not exported; GenTV reads only the URIs granted with each snapshot. -->
+        <provider android:name="com.ai.playtv.service.homecontent.HomeContentImageProvider"
+            android:authorities="${applicationId}.homecontent" android:exported="false"
+            android:grantUriPermissions="true" />
     </application>
 </manifest>

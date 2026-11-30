@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Top-bar icon button: clear when idle, a light rounded platter when focused. -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_focused="true">
+        <shape><solid android:color="@color/tv_preview_focus_warm" /><corners android:radius="10pt" /></shape>
+    </item>
+    <item android:state_pressed="true">
+        <shape><solid android:color="#33FFFFFF" /><corners android:radius="10pt" /></shape>
+    </item>
+    <item android:drawable="@android:color/transparent" />
+</selector>

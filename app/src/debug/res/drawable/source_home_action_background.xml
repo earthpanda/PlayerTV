@@ -1,12 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Capsule action: translucent fill idle, white with dark text when focused or pressed. -->
 <selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_enabled="false">
+        <shape><solid android:color="#14FFFFFF" /><corners android:radius="100pt" /></shape>
+    </item>
     <item android:state_focused="true">
-        <shape>
-            <gradient android:angle="0" android:startColor="#20C4EE" android:endColor="#3283F5" />
-            <corners android:radius="24pt" />
-        </shape>
+        <shape><solid android:color="@color/tv_preview_focus" /><corners android:radius="100pt" /></shape>
+    </item>
+    <item android:state_pressed="true">
+        <shape><solid android:color="@color/tv_preview_focus" /><corners android:radius="100pt" /></shape>
     </item>
     <item>
-        <shape><solid android:color="#303640" /><corners android:radius="24pt" /></shape>
+        <shape><solid android:color="#29FFFFFF" /><corners android:radius="100pt" /></shape>
     </item>
 </selector>

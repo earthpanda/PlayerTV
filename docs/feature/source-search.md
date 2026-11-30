@@ -83,3 +83,5 @@
 本轮 `python tools/check_architecture.py` 扫描 114 个 Kotlin 文件、0 项确定性违规，`git diff --check` 通过；`./gradlew.bat :app:compileDebugKotlin --no-daemon -DTest=true` 编译成功，构建启动的 Wrapper、单次 daemon 与 Kotlin 编译进程均已退出。共享工作区另有进行中的历史存储改造：当前搜索/历史读取改为数据库，静态检查未发现旧历史文件的导入入口；不以本次滚动修复为由将该状态覆盖安装到保存有历史的设备。本轮未运行单元测试、打包或安装新修改，不能将编译通过视为滚动改善或旧数据回归通过。
 
 2026-11-27 用户知悉上述工作区存储改造后再次要求安装：运行 `powershell -ExecutionPolicy Bypass -File .\build-playtv.ps1` 成功，日志 `build/verification/packaging/20261127113748670-app.log`，入口核对双架构库一致；APK SHA-256 `fcf4f0b593b7f15ada773636fd5712009421179049d7a5aebf8c34d5b2ba1f7a`，电视覆盖安装返回 Success，设备 APK 摘要一致。构建进程均已退出。安装后设备当前位于应用入口页面，未实测新搜索滚动、图片复用、旧历史读取或播放；专项复测仍为 0/10。
+
+2026-11-29 结果卡片与首页一致：按用户要求，搜索结果卡片的比例和封面显示逻辑都改为与首页片库卡片相同。卡片由 2:3 竖版改为 16:9 横版，图片铺满并居中裁切；每条结果按首页的分类规则（`LibraryCategories.classify`）确定所属分类，直播频道显示由频道名生成的封面，其余条目先显示带分类标签（电影/剧集/视频）的标题卡，取得真实封面（台标或视频截帧）后替换；卡片下方标题对非直播条目同样使用首页的片名整理。封面由首页的 `LibraryCoverLoader` 与共享封面仓库提供，按首页卡片宽度绘制；搜索页原先只显示频道台标的 `SearchArtworkLoader` 经用户同意已删除，`SearchRow` 中只供它判断台标是否变化的 `artworkRevision` 字段及其计算一并移除（台标查询本身仍由首页封面仓库经 `SearchArtworkRepository` 使用）。圆角、焦点放大、跑马灯标题、四列布局、分页和点击播放不变。16:9 卡片更矮，一屏可见行数增多，回收池由 12 张（三行）调整为 20 张（五行）。

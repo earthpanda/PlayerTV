@@ -1,3 +1,4 @@
 <resources>
     <string name="s_home_share_code_use_gentv">Enter the code on GenTV’s Share Code page.</string>
+    <string name="s_home_card_unavailable">This item is no longer in the library.</string>
 </resources>

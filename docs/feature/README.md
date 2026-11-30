@@ -4,9 +4,12 @@
 
 - [test-sample](sample/test-sample.md)：模板技术预览，纯本地 3 页数据，演示 model Contract、MVI 与 AndroidX 列表；启用 refresh 时使用安全刷新容器。
 - [媒体资料与图片](media-metadata-artwork.md)：频道台标、影视海报与背景图的匹配、本地保存及删除；底层试验中，尚未接入页面。
+- [片库与添加来源](source-library.md)：首页"片库 / 添加来源"、按来源与电影/剧集/直播自动分类、手机扫码与局域网提交仓库链接、Emby 连接与媒体库浏览播放、局域网 HTTP（debug，模拟器初验）、内容封面与直播频道名称封面。
+- [播放设置](player-settings.md)：播放页右侧设置面板：画面比例、倍速、音轨、内嵌字幕与字号、播放完成后、定时关闭、解码方式与播放信息（debug，模拟器验证）。
 - [已保存条目搜索](source-search.md)：debug 入口中的本地搜索与播放跳转；待设备验收。
 - [分享码](share-code.md)：同机从桌面交接已保存的播放源链接（debug，待验证）；跨设备分享码和应用安装仍为草案。
 - [GenTV 桌面内容](gentv-home-content.md)：GHCP 1 最小公开入口，打开已安装的 PlayTV。
+- [GenTV 桌面显示样式](gentv-desktop-display.md)：有片库时的桌面内容行（继续观看、最近直播、最近来源和三个快捷入口）；debug 已实现，待构建与设备验证。
 
 
 

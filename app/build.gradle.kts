@@ -78,5 +78,7 @@ dependencies {
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.kotlinx.coroutines.core)
     implementation(libs.material)
+    // QR code for the debug "Add source" page (phone hand-off); not shipped in release.
+    debugImplementation(libs.zxing.core)
     testImplementation(libs.junit)
 }

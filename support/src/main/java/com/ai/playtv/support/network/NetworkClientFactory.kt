@@ -21,7 +21,7 @@ object NetworkClientFactory {
         .writeTimeout(config.writeTimeoutSeconds, TimeUnit.SECONDS)
         .callTimeout(config.callTimeoutSeconds, TimeUnit.SECONDS)
         // POST/写操作的幂等与重试由业务决定；重定向需明确目标和 Header 边界。
-        .retryOnConnectionFailure(false)
+        .retryOnConnectionFailure(config.retryOnConnectionFailure)
         .followRedirects(false)
         .followSslRedirects(false)
         .addInterceptor(NetworkDiagnosticsInterceptor(diagnostics))

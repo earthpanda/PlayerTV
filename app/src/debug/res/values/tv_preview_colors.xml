@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Large-screen preview palette (debug technical pages only; design.width is unconfigured).
+     Apple-style dark: pure black page, graphite elevated greys, label alphas of #EBEBF5,
+     system green/yellow for state. Focus is a light platter with dark text. -->
+<resources>
+    <color name="tv_preview_background">#000000</color>
+    <color name="tv_preview_glow">#2C2C2E</color>
+    <color name="tv_preview_glow_mid">#151517</color>
+    <color name="tv_preview_sidebar">#1C1C1E</color>
+    <color name="tv_preview_text_primary">#FFFFFF</color>
+    <color name="tv_preview_text_body">#C7EBEBF5</color>
+    <color name="tv_preview_text_secondary">#99EBEBF5</color>
+    <color name="tv_preview_text_tertiary">#6BEBEBF5</color>
+    <color name="tv_preview_focus">#FFFFFF</color>
+    <color name="tv_preview_focus_warm">#F2F2F7</color>
+    <color name="tv_preview_on_focus">#E6000000</color>
+    <color name="tv_preview_surface">#1C1C1E</color>
+    <color name="tv_preview_surface_raised">#2C2C2E</color>
+    <color name="tv_preview_selected">#3A3A3C</color>
+    <color name="tv_preview_hairline">#38383A</color>
+    <color name="tv_preview_stroke">#2EFFFFFF</color>
+    <color name="tv_preview_focus_stroke">#D9FFFFFF</color>
+    <color name="tv_preview_panel">#FA1C1C1E</color>
+    <color name="tv_preview_scrim">#80000000</color>
+    <color name="tv_preview_badge">#73000000</color>
+    <color name="tv_preview_error">#FFD60A</color>
+    <color name="tv_preview_positive">#30D158</color>
+</resources>

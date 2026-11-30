@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Library or season chip above the Emby grid; same capsule as the home tabs. Focus selects it. -->
+<TextView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/chip" android:layout_width="wrap_content" android:layout_height="26pt"
+    android:layout_marginEnd="10pt" android:background="@drawable/source_home_tab_background"
+    android:clickable="true" android:focusable="true" android:focusableInTouchMode="true"
+    android:gravity="center" android:singleLine="true" android:maxWidth="220pt" android:ellipsize="end"
+    android:paddingStart="13pt" android:paddingEnd="13pt" android:textColor="@color/source_home_tab_text"
+    android:fontFamily="sans-serif-medium" android:textSize="12.5pt" />

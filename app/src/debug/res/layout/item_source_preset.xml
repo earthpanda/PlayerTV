@@ -1,4 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Row in the source-address suggestion popup. -->
 <TextView xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent" android:layout_height="wrap_content"
-    android:padding="8pt" android:textColor="#FFFFFF" android:textSize="12pt" />
+    android:minHeight="33pt" android:gravity="center_vertical" android:singleLine="true" android:ellipsize="middle"
+    android:paddingStart="9pt" android:paddingEnd="9pt"
+    android:textColor="@color/tv_preview_text_primary" android:textSize="12pt" />

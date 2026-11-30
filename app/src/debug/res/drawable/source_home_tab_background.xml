@@ -1,15 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Top tab: selected = translucent capsule, focused = light capsule with dark text. -->
 <selector xmlns:android="http://schemas.android.com/apk/res/android">
     <item android:state_focused="true">
-        <shape><gradient android:angle="0" android:startColor="#20C4EE" android:endColor="#3283F5" /></shape>
+        <shape><solid android:color="@color/tv_preview_focus" /><corners android:radius="100pt" /></shape>
     </item>
     <item android:state_selected="true">
-        <layer-list>
-            <item><shape><solid android:color="#263A4E" /></shape></item>
-            <item android:width="4pt" android:gravity="start|fill_vertical">
-                <shape><solid android:color="#22BDF2" /></shape>
-            </item>
-        </layer-list>
+        <shape><solid android:color="#33FFFFFF" /><corners android:radius="100pt" /></shape>
     </item>
     <item android:drawable="@android:color/transparent" />
 </selector>

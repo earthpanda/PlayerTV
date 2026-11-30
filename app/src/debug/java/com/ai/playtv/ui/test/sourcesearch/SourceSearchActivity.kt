@@ -17,18 +17,23 @@ import com.ai.playtv.base.util.setTextPtSize
 import com.ai.playtv.base.util.pt
 import com.ai.playtv.databinding.ActivitySourceSearchBinding
 import com.ai.playtv.di.viewModelFactory
+import com.ai.playtv.model.bean.domain.library.LibraryCategory
 import com.ai.playtv.model.contract.sourcesearch.*
 import com.ai.playtv.ui.BaseMviActivity
+import com.ai.playtv.ui.test.sourceentry.LibraryCoverLoader
 import com.ai.playtv.ui.test.tvplayback.TvPlaybackActivity
 
 class SourceSearchActivity : BaseMviActivity<ActivitySourceSearchBinding, SourceSearchState,
     SourceSearchEvent, SourceSearchEffect, SourceSearchViewModel>(ActivitySourceSearchBinding::inflate) {
+    private companion object {
+        const val KEY_FOCUS_SCALE = 1.08f
+    }
     override val viewModelClass = SourceSearchViewModel::class.java
     private var restoredQuery = ""
     private var restoredKey = 9
     private var lastKey: View? = null
     private var lastKeyIndex = 9
-    private lateinit var artworkLoader: SearchArtworkLoader
+    private var covers: LibraryCoverLoader? = null
     private var renderedQuery: String? = null
     private var resetSelection = false
     private val adapter = SourceSearchAdapter({ viewModel.onEvent(SourceSearchEvent.Open(it)) },
@@ -48,11 +53,15 @@ class SourceSearchActivity : BaseMviActivity<ActivitySourceSearchBinding, Source
         super.onSaveInstanceState(outState)
     }
     override fun initView() {
-        artworkLoader = SearchArtworkLoader(application as SourcePreviewApplication)
-        adapter.artworkLoader = artworkLoader
+        covers = LibraryCoverLoader((application as SourcePreviewApplication).libraryCovers).also { adapter.covers = it }
+        adapter.kicker = { category -> getString(when (category) {
+            LibraryCategory.MOVIE -> R.string.s_cover_kicker_movie
+            LibraryCategory.SERIES -> R.string.s_cover_kicker_series
+            else -> R.string.s_cover_kicker_other
+        }) }
         binding.results.setNumColumns(4)
-        // Keep up to three rows of detached cards available for reuse during fast focus movement.
-        binding.results.recycledViewPool.setMaxRecycledViews(0, 12)
+        // Keep up to five rows of detached 16:9 cards (about one screen) for reuse during fast focus movement.
+        binding.results.recycledViewPool.setMaxRecycledViews(0, 20)
         binding.results.setItemViewCacheSize(0)
         binding.results.adapter = adapter
         binding.results.addOnScrollListener(object : RecyclerView.OnScrollListener() {
@@ -73,11 +82,17 @@ class SourceSearchActivity : BaseMviActivity<ActivitySourceSearchBinding, Source
         keys.forEachIndexed { index, char ->
             val key = TextView(this).apply {
                 text = char.toString(); gravity = Gravity.CENTER
-                setTextColor(android.graphics.Color.WHITE); setTextPtSize(23f)
+                setTextColor(getColorStateList(R.color.tv_preview_focus_text)); setTextPtSize(13f)
+                typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
                 setBackgroundResource(R.drawable.source_search_focus)
                 isFocusable = true; isClickable = true
                 contentDescription = char.toString()
-                setOnFocusChangeListener { v, focused -> if (focused) { lastKey = v; lastKeyIndex = index } }
+                setOnFocusChangeListener { v, focused ->
+                    if (focused) { lastKey = v; lastKeyIndex = index }
+                    val scale = if (focused) KEY_FOCUS_SCALE else 1f
+                    v.animate().scaleX(scale).scaleY(scale).translationZ(if (focused) 8.pt.toFloat() else 0f)
+                        .setDuration(120).start()
+                }
                 setOnClickListener { updateQuery(viewModel.uiState.value.query + char) }
                 setOnKeyListener { _, code, event ->
                     val state = viewModel.uiState.value
@@ -91,7 +106,10 @@ class SourceSearchActivity : BaseMviActivity<ActivitySourceSearchBinding, Source
                 }
             }
             val cell = FrameLayout(this)
-            cell.addView(key, FrameLayout.LayoutParams(54.pt, 54.pt, Gravity.CENTER))
+            cell.clipChildren = false
+            // Fill the square cell, leaving an even gap between neighbouring keys.
+            cell.addView(key, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT).apply { setMargins(3.pt, 3.pt, 3.pt, 3.pt) })
             cell.layoutParams = GridLayout.LayoutParams(GridLayout.spec(index / 6, 1f), GridLayout.spec(index % 6, 1f)).apply {
                 width = 0; height = 0
             }
@@ -169,8 +187,9 @@ class SourceSearchActivity : BaseMviActivity<ActivitySourceSearchBinding, Source
     }
     override fun onDestroy() {
         binding.results.adapter = null
-        if (::artworkLoader.isInitialized) artworkLoader.close()
-        adapter.artworkLoader = null
+        covers?.close()
+        covers = null
+        adapter.covers = null
         super.onDestroy()
     }
 }

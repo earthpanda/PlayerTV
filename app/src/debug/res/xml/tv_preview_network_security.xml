@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Debug technical preview only. Plain HTTP is permitted at the platform level because this file
+     cannot express private address ranges, and Emby servers on the local network are usually HTTP.
+     The app-level gate is EmbyEndpointPolicy: only explicit, user-confirmed local-network Emby
+     addresses use HTTP; every other client keeps NetworkConfig's HTTPS requirement and source
+     links stay HTTPS-only. Certificates are still verified with the system trust store. -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>

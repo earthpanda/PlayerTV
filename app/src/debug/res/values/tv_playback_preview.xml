@@ -19,49 +19,59 @@
     <string name="s_tv_preview_status_unknown">状态未知</string>
     <string name="s_tv_preview_status_with_error">%1$s · 操作或播放出错</string>
     <string name="s_tv_preview_source_unavailable">来源不可用</string>
+    <string name="s_tv_preview_source_unreachable">连不上这个视频所在的服务器。请检查电视的网络；如果这个网站需要代理才能打开，请在电视上设置代理。按 OK 重试</string>
     <string name="s_tv_preview_title">播放</string>
     <string name="s_tv_preview_no_source">未选择播放来源</string>
     <string name="s_tv_preview_zero_time">00:00</string>
     <string name="s_tv_preview_unknown_time">--:--</string>
-    <string name="s_tv_preview_controls_hint">左右滑动快进/后退，上滑或按下键打开列表</string>
+    <string name="s_tv_preview_controls_hint">按住 ◀ ▶ 快退/快进 · OK 暂停/播放 · ▼ 节目列表 · ▲ 设置</string>
     <string name="s_tv_preview_seek_unavailable">当前视频不支持快进或后退</string>
     <string name="s_tv_preview_progress_description">播放进度</string>
     <string name="s_tv_preview_playlist">播放列表</string>
     <string name="s_tv_preview_playing_label">正在播放</string>
-    <string name="s_tv_preview_selected_label">已选择</string>
-    <string name="s_tv_preview_available_label">未选择</string>
+    <string name="s_tv_preview_selected_label">当前</string>
     <string name="s_tv_preview_crashing_sample">该样本闪退，待修复</string>
-    <string name="s_tv_preview_now_playing">正在播放：%1$s</string>
-    <string name="s_tv_preview_source_title">当前来源：%1$s</string>
+    <string name="s_tv_preview_source_label">当前节目</string>
     <string name="s_tv_preview_buffer_percent">缓冲 %1$d%%</string>
 
+    <!-- Capsule action button: 25/semibold, generous horizontal padding. -->
     <style name="Widget.TvPlaybackPreview.Control" parent="@android:style/Widget.TextView">
         <item name="android:layout_width">wrap_content</item>
         <item name="android:layout_height">wrap_content</item>
-        <item name="android:minWidth">88pt</item>
-        <item name="android:minHeight">48pt</item>
+        <item name="android:minWidth">75pt</item>
+        <item name="android:minHeight">30pt</item>
         <item name="android:gravity">center</item>
-        <item name="android:paddingStart">12pt</item>
-        <item name="android:paddingEnd">12pt</item>
+        <item name="android:paddingStart">16pt</item>
+        <item name="android:paddingEnd">16pt</item>
+        <item name="android:paddingTop">8pt</item>
+        <item name="android:paddingBottom">8pt</item>
         <item name="android:clickable">true</item>
         <item name="android:focusable">true</item>
         <item name="android:background">@drawable/tv_preview_control_background</item>
         <item name="android:textColor">@color/tv_preview_control_text</item>
-        <item name="android:textSize">14pt</item>
+        <item name="android:textSize">12.5pt</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+    </style>
+    <!-- Form field on the add-source page: graphite fill, white sheet while focused. -->
+    <style name="Widget.TvPreview.Field" parent="@android:style/Widget.EditText">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">32pt</item>
+        <item name="android:singleLine">true</item>
+        <item name="android:paddingStart">12pt</item>
+        <item name="android:paddingEnd">12pt</item>
+        <item name="android:background">@drawable/source_entry_focus_background</item>
+        <item name="android:textColor">@color/tv_preview_focus_text</item>
+        <item name="android:textColorHint">@color/tv_preview_focus_hint</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:textSize">12.5pt</item>
     </style>
     <string name="s_tv_import_hint">输入 GitHub 或 HTTPS 媒体地址</string>
     <string name="s_tv_import_loading">正在解析…</string>
     <string name="s_tv_import_failed">解析失败，请检查地址或网络</string>
     <string name="s_tv_import_empty">未发现播放候选</string>
     <string name="s_tv_import_partial">仅显示部分候选，可能超过 1000 项，或部分地址不支持、获取失败</string>
-    <string name="s_tv_entry_title">输入播放来源</string>
     <string name="s_tv_entry_start">解析并播放</string>
-    <string name="s_tv_home_history">历史记录</string>
-    <string name="s_tv_home_sources">视频源</string>
-    <string name="s_tv_home_add_source">添加视频源</string>
-    <string name="s_tv_history_title">历史播放源</string>
     <string name="s_tv_history_loading">正在加载历史播放源…</string>
-    <string name="s_tv_history_empty">暂无历史播放源</string>
     <string name="s_tv_history_failed">历史播放源读取或保存失败</string>
     <string name="s_tv_import_partial_empty">没有可用的 HTTPS 候选；列表可能包含未支持的地址或已截断</string>
     <string name="s_tv_import_cloud">发现网盘分享链接；当前不能直接播放分享页</string>
@@ -71,4 +81,68 @@
     <string name="s_tv_import_discovering">正在继续查找播放来源…</string>
     <string name="s_tv_import_discovery_failed">部分来源查找失败，已找到的来源仍可使用</string>
     <string name="s_tv_http_forbidden">服务器拒绝 HTTP 403</string>
+    <!-- Player settings panel (docs/feature/player-settings.md) -->
+    <string name="s_settings_title">播放设置</string>
+    <string name="s_settings_button">设置</string>
+    <string name="s_settings_hint_rows">◀ ▶ 切换 · OK 全部选项 · 返回 关闭</string>
+    <string name="s_settings_hint_options">OK 选择 · 返回 上一级</string>
+    <string name="s_settings_group_picture">画面</string>
+    <string name="s_settings_group_playback">播放</string>
+    <string name="s_settings_group_audio">声音与字幕</string>
+    <string name="s_settings_group_advanced">高级</string>
+    <string name="s_settings_group_info">播放信息</string>
+    <string name="s_setting_picture">画面比例</string>
+    <string name="s_setting_speed">播放速度</string>
+    <string name="s_setting_end">播放完成后</string>
+    <string name="s_setting_sleep">定时关闭</string>
+    <string name="s_setting_audio">音轨</string>
+    <string name="s_setting_subtitle">字幕</string>
+    <string name="s_setting_subtitle_size">字幕大小</string>
+    <string name="s_setting_decoder">解码方式</string>
+    <string name="s_picture_fit">适应屏幕</string>
+    <string name="s_picture_fit_detail">保持原始比例</string>
+    <string name="s_picture_fill">填满屏幕</string>
+    <string name="s_picture_fill_detail">裁掉超出部分</string>
+    <string name="s_picture_stretch">拉伸全屏</string>
+    <string name="s_picture_stretch_detail">画面可能变形</string>
+    <string name="s_picture_16_9">16:9</string>
+    <string name="s_picture_4_3">4:3</string>
+    <string name="s_speed_value">%s×</string>
+    <string name="s_speed_normal">正常</string>
+    <string name="s_end_next">自动播放下一个</string>
+    <string name="s_end_repeat">单个循环</string>
+    <string name="s_end_stop">停止</string>
+    <string name="s_sleep_off">关闭</string>
+    <plurals name="s_sleep_minutes"><item quantity="other">%1$d 分钟</item></plurals>
+    <string name="s_sleep_end">播完当前节目</string>
+    <plurals name="s_sleep_remaining"><item quantity="other">剩余 %1$d 分钟</item></plurals>
+    <string name="s_subtitle_off">关闭</string>
+    <string name="s_subtitle_small">小</string>
+    <string name="s_subtitle_standard">标准</string>
+    <string name="s_subtitle_large">大</string>
+    <string name="s_subtitle_extra">特大</string>
+    <string name="s_decoder_auto">自动</string>
+    <string name="s_decoder_auto_detail">由播放器选择</string>
+    <string name="s_decoder_hardware">硬件解码</string>
+    <string name="s_decoder_hardware_detail">通常更流畅、更省电</string>
+    <string name="s_decoder_software">软件解码</string>
+    <string name="s_decoder_software_detail">画面异常时可尝试</string>
+    <string name="s_track_number">音轨 %d</string>
+    <string name="s_subtitle_number">字幕 %d</string>
+    <string name="s_setting_live">直播不可调</string>
+    <string name="s_setting_preparing">准备中</string>
+    <string name="s_setting_single_track">仅一条</string>
+    <string name="s_setting_no_subtitles">无内嵌字幕</string>
+    <string name="s_setting_rejected_speed">当前节目不支持倍速</string>
+    <string name="s_setting_rejected_audio">音轨切换失败</string>
+    <string name="s_setting_rejected_subtitle">字幕切换失败</string>
+    <string name="s_setting_rejected_loop">当前节目不支持无缝循环，播完后会重新播放</string>
+    <string name="s_setting_rejected_save">设置未能保存，本次播放仍然生效</string>
+    <string name="s_info_video">视频</string>
+    <string name="s_info_audio">音频</string>
+    <string name="s_info_decoding">解码</string>
+    <plurals name="s_info_channels"><item quantity="other">%1$d 声道</item></plurals>
+    <string name="s_info_hardware">硬件</string>
+    <string name="s_info_software">软件</string>
+    <string name="s_info_waiting">开始播放后显示</string>
 </resources>

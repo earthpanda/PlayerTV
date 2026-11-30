@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- One option of a setting: marker, name, and a short note (track language/codec, what a mode does). -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="wrap_content"
+    android:layout_marginTop="4pt" android:background="@drawable/tv_preview_source_background"
+    android:clickable="true" android:focusable="true" android:gravity="center_vertical"
+    android:minHeight="39pt" android:orientation="horizontal" android:paddingStart="11pt" android:paddingEnd="11pt">
+    <View android:id="@+id/option_dot" android:layout_width="7pt" android:layout_height="7pt"
+        android:background="@drawable/tv_preview_setting_dot" android:duplicateParentState="true" />
+    <TextView android:id="@+id/option_label" android:layout_width="0dp" android:layout_height="wrap_content"
+        android:layout_marginStart="10pt" android:layout_weight="1" android:duplicateParentState="true"
+        android:fontFamily="sans-serif-medium" android:singleLine="true" android:ellipsize="end"
+        android:textColor="@color/tv_preview_focus_text" android:textSize="12pt" />
+    <TextView android:id="@+id/option_detail" android:layout_width="wrap_content" android:layout_height="wrap_content"
+        android:layout_marginStart="10pt" android:maxWidth="140pt" android:duplicateParentState="true"
+        android:fontFamily="sans-serif-medium" android:singleLine="true" android:ellipsize="end"
+        android:textColor="@color/tv_preview_setting_value" android:textSize="9.5pt" />
+</LinearLayout>

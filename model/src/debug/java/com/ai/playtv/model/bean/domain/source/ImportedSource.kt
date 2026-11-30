@@ -11,11 +11,17 @@ data class ImportedSource(
     val kind: SourceKind,
     val channelId: String? = null,
     val logoUrl: String? = null,
+    /**
+     * Folder inside its source, outermost first; empty for the root. Null only for items saved
+     * before folders were recorded, which are listed at the root until the source is scanned again.
+     */
+    val folder: List<String>? = null,
 )
 /** Retain the first candidate's identity and order while accepting explicit missing metadata. */
 fun ImportedSource.withMissingMetadataFrom(other: ImportedSource): ImportedSource = copy(
     channelId = channelId ?: other.channelId,
     logoUrl = logoUrl ?: other.logoUrl,
+    folder = folder ?: other.folder,
 )
 data class SourceDiscovery(val origin: SourceOrigin, val items: List<ImportedSource>, val partial: Boolean = false,
     val references: Set<ReferenceKind> = emptySet(), val rateLimited: Boolean = false,

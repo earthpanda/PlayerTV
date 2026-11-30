@@ -30,6 +30,7 @@ UI 派发 Event
 6. 客户端按配置/作用域复用，不为每个请求或每行列表创建实例。环境切换后重建依赖图，或使用受控的 Service 提供方式；不能只替换全局 Retrofit，却让旧 Repository 继续引用旧 Service。
 7. SDK 依赖默认 `implementation`。Service 的 Retrofit 注解、返回类型以及 DTO 的 JSON 注解由实际定义模块显式声明依赖；网络封装若公开 Retrofit/OkHttp 类型，必须按数据契约登记 `api` 的必要范围，不能宣称完全隐藏 SDK。
 8. 业务联网需声明 `INTERNET`（普通权限，不弹运行时授权）。默认 HTTPS；开发 HTTP 例外只对需要的域名/构建变体开放，不全局允许明文、不关闭证书或主机名校验。Gradle 仓库的 HTTP 设置与 App 运行时网络策略无关。
+   - 例外（2026-11-28，用户明确要求允许局域网 HTTP）：debug 变体在平台层放开明文，因为网络安全配置无法表达私网地址段；应用层只允许用户确认过的局域网 Emby 地址走 HTTP，其他客户端仍要求 HTTPS。详见 `docs/feature/source-library.md`（局域网 HTTP 的放行方式）。
 
 ## Repository 统一出口
 

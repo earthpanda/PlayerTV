@@ -6,6 +6,7 @@ import android.icu.util.VersionInfo
 import android.os.Build
 import com.ai.playtv.model.bean.domain.source.ImportedSource
 import com.ai.playtv.model.bean.domain.source.MAX_IMPORTED_SOURCES
+import com.ai.playtv.model.bean.domain.source.SourceFolders
 import com.ai.playtv.model.bean.domain.source.SourceHistoryEntry
 import com.ai.playtv.model.bean.domain.source.SourceKind
 import com.ai.playtv.model.bean.local.source.StoredSearchData
@@ -27,7 +28,7 @@ internal class SourceHistoryDatabase(directory: File) : AutoCloseable {
                     try {
                         opened.execSQL("CREATE TABLE sources (id TEXT PRIMARY KEY NOT NULL, input TEXT NOT NULL, last_used INTEGER NOT NULL, partial INTEGER NOT NULL)")
                         opened.execSQL("CREATE INDEX sources_last_used ON sources(last_used DESC)")
-                        opened.execSQL("CREATE TABLE items (source_id TEXT NOT NULL REFERENCES sources(id) ON DELETE CASCADE, position INTEGER NOT NULL, item_id TEXT NOT NULL, name TEXT NOT NULL, url TEXT NOT NULL, kind TEXT NOT NULL, channel_id TEXT, logo_url TEXT, search_name TEXT NOT NULL, PRIMARY KEY(source_id, position))")
+                        opened.execSQL("CREATE TABLE items (source_id TEXT NOT NULL REFERENCES sources(id) ON DELETE CASCADE, position INTEGER NOT NULL, item_id TEXT NOT NULL, name TEXT NOT NULL, url TEXT NOT NULL, kind TEXT NOT NULL, channel_id TEXT, logo_url TEXT, search_name TEXT NOT NULL, folder TEXT, PRIMARY KEY(source_id, position))")
                         opened.execSQL("CREATE INDEX items_search_name ON items(search_name)")
                         opened.execSQL("CREATE TABLE search_names (name TEXT PRIMARY KEY NOT NULL, version INTEGER NOT NULL, pinyin TEXT, initials TEXT, restricted INTEGER)")
                         opened.execSQL("CREATE TABLE metadata (key TEXT PRIMARY KEY NOT NULL, value TEXT NOT NULL)")
@@ -35,11 +36,13 @@ internal class SourceHistoryDatabase(directory: File) : AutoCloseable {
                         opened.setTransactionSuccessful()
                     } finally { opened.endTransaction() }
                 }
-                1 -> {
-                    // Early v1 builds shipped before the engine metadata table was added.
+                1, 2 -> {
                     opened.beginTransaction()
                     try {
-                        opened.execSQL("CREATE TABLE IF NOT EXISTS metadata (key TEXT PRIMARY KEY NOT NULL, value TEXT NOT NULL)")
+                        // Early v1 builds shipped before the engine metadata table was added.
+                        if (opened.version == 1) opened.execSQL("CREATE TABLE IF NOT EXISTS metadata (key TEXT PRIMARY KEY NOT NULL, value TEXT NOT NULL)")
+                        // v3: each item's folder inside its source; NULL marks items saved before folders were recorded.
+                        opened.execSQL("ALTER TABLE items ADD COLUMN folder TEXT")
                         opened.version = SCHEMA_VERSION
                         opened.setTransactionSuccessful()
                     } finally { opened.endTransaction() }
@@ -79,10 +82,11 @@ internal class SourceHistoryDatabase(directory: File) : AutoCloseable {
                     sourcesById[id] = SourceHistoryEntry(id, sources.getString(1), sources.getLong(2), emptyList(), sources.getInt(3) != 0)
                 }
             }
-            db.rawQuery("SELECT source_id, item_id, name, url, kind, channel_id, logo_url FROM items ORDER BY source_id, position", null).use { rows ->
+            db.rawQuery("SELECT source_id, item_id, name, url, kind, channel_id, logo_url, folder FROM items ORDER BY source_id, position", null).use { rows ->
                 while (rows.moveToNext()) itemsBySource.getOrPut(rows.getString(0)) { mutableListOf() }.add(
                     ImportedSource(rows.getString(1), rows.getString(2), rows.getString(3), SourceKind.valueOf(rows.getString(4)),
-                        if (rows.isNull(5)) null else rows.getString(5), if (rows.isNull(6)) null else rows.getString(6)))
+                        if (rows.isNull(5)) null else rows.getString(5), if (rows.isNull(6)) null else rows.getString(6),
+                        if (rows.isNull(7)) null else SourceFolders.decode(rows.getString(7))))
             }
             db.setTransactionSuccessful()
         } finally { db.endTransaction() }
@@ -102,7 +106,7 @@ internal class SourceHistoryDatabase(directory: File) : AutoCloseable {
             if (db.update("sources", values, "id = ?", arrayOf(entry.id)) == 0)
                 db.insertOrThrow("sources", null, values)
             if (previous == null || previous.items != entry.items) {
-                val itemStatement = db.compileStatement("INSERT OR REPLACE INTO items(source_id, position, item_id, name, url, kind, channel_id, logo_url, search_name) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?)")
+                val itemStatement = db.compileStatement("INSERT OR REPLACE INTO items(source_id, position, item_id, name, url, kind, channel_id, logo_url, search_name, folder) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
                 val nameStatement = db.compileStatement("INSERT OR IGNORE INTO search_names(name, version) VALUES(?, ?)")
                 try {
                     entry.items.forEachIndexed { position, item ->
@@ -114,7 +118,9 @@ internal class SourceHistoryDatabase(directory: File) : AutoCloseable {
                         itemStatement.bindString(5, item.url); itemStatement.bindString(6, item.kind.name)
                         if (item.channelId == null) itemStatement.bindNull(7) else itemStatement.bindString(7, item.channelId)
                         if (item.logoUrl == null) itemStatement.bindNull(8) else itemStatement.bindString(8, item.logoUrl)
-                        itemStatement.bindString(9, name); itemStatement.executeInsert()
+                        itemStatement.bindString(9, name)
+                        if (item.folder == null) itemStatement.bindNull(10) else itemStatement.bindString(10, SourceFolders.encode(item.folder))
+                        itemStatement.executeInsert()
                         nameStatement.clearBindings(); nameStatement.bindString(1, name)
                         nameStatement.bindLong(2, SEARCH_VERSION.toLong()); nameStatement.executeInsert()
                     }
@@ -161,5 +167,5 @@ internal class SourceHistoryDatabase(directory: File) : AutoCloseable {
 
     override fun close() = db.close()
 
-    private companion object { const val SCHEMA_VERSION = 2; const val SEARCH_VERSION = 1 }
+    private companion object { const val SCHEMA_VERSION = 3; const val SEARCH_VERSION = 1 }
 }

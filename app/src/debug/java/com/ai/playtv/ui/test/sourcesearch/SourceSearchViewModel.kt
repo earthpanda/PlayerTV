@@ -3,12 +3,12 @@ package com.ai.playtv.ui.test.sourcesearch
 import androidx.lifecycle.viewModelScope
 import com.ai.playtv.domain.BaseMviViewModel
 import com.ai.playtv.model.contract.sourcesearch.*
+import com.ai.playtv.model.bean.domain.library.LibraryCategories
 import com.ai.playtv.model.bean.domain.source.SourceHistoryEntry
 import com.ai.playtv.model.bean.domain.source.ImportedSource
 import com.ai.playtv.model.repository.sourcesearch.SourceSearchIndex
 import com.ai.playtv.model.storage.source.SourceHistorySnapshot
 import com.ai.playtv.model.storage.source.SourceHistoryStore
-import java.security.MessageDigest
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -117,10 +117,7 @@ class SourceSearchViewModel(private val history: SourceHistoryStore, private val
             val candidate = wrapped.item
             val name = candidate.name.take(512)
             if (index.matches(name, active.query.trim()) && !index.isRestricted(name)) {
-                val revision = if (candidate.channelId == null && candidate.logoUrl == null) null else MessageDigest.getInstance("SHA-256").digest(
-                    (candidate.channelId.orEmpty() + "\u0000" + candidate.logoUrl.orEmpty()).toByteArray(Charsets.UTF_8)
-                ).joinToString("") { "%02x".format(it.toInt() and 0xff) }
-                SearchRow(wrapped.historyId, candidate.id, name, revision)
+                SearchRow(wrapped.historyId, candidate.id, name, LibraryCategories.classify(candidate))
             } else null
         }
     }

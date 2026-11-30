@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#000000">
+  <title>PlayTV · 发送来源到电视</title>
+  <style>
+    :root { color-scheme: dark; font-family: -apple-system, system-ui, sans-serif; color: #fff; background: #000; }
+    * { box-sizing: border-box; }
+    body { min-height: 100vh; margin: 0; background: radial-gradient(120% 60% at 50% 0, #2c2c2e 0, #111113 55%, #000 100%); }
+    .page { max-width: 520px; margin: auto; padding: 32px 22px 40px; }
+    .connection { display: inline-flex; align-items: center; gap: 8px; padding: 7px 13px; border-radius: 999px;
+      background: #ffffff14; color: #ebebf5cc; font-size: 14px; font-weight: 600; }
+    .connection::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: #30d158; }
+    h1 { margin: 40px 0 10px; font-size: 30px; font-weight: 800; line-height: 1.2; }
+    .intro { margin: 0 0 24px; color: #ebebf599; font-size: 16px; line-height: 1.55; }
+    form { padding: 22px; border-radius: 22px; background: #1c1c1e; }
+    label { display: block; color: #ebebf5cc; font-size: 15px; font-weight: 600; }
+    textarea, button { display: block; width: 100%; border-radius: 14px; font: inherit; font-size: 16px; }
+    textarea { min-height: 112px; margin: 10px 0 18px; padding: 12px 14px; resize: vertical; color: #fff; border: 0;
+      background: #2c2c2e; font-family: ui-monospace, monospace; line-height: 1.5; overflow-wrap: anywhere; }
+    textarea::placeholder { color: #ebebf54d; }
+    textarea:focus-visible, button:focus-visible { outline: 2px solid #0a84ff; outline-offset: 2px; }
+    button { min-height: 52px; border: 0; background: #fff; color: #000; font-weight: 700; }
+    button:disabled { opacity: .5; }
+    .status { min-height: 24px; margin: 16px 2px 0; font-size: 15px; line-height: 1.5; }
+    .ok { color: #30d158; } .error { color: #ffd60a; }
+    .hint { margin-top: 22px; color: #ebebf566; font-size: 13px; line-height: 1.6; }
+  </style>
+</head>
+<body>
+<div class="page">
+  <span class="connection" data-i18n="connected">已连接电视</span>
+  <h1 data-i18n="title">把来源发送到电视</h1>
+  <p class="intro" data-i18n="intro">粘贴 GitHub 仓库、媒体文件或 HTTPS 播放地址，发送后电视会开始解析并播放。</p>
+  <form id="form" autocomplete="off">
+    <label for="url" data-i18n="label">来源地址</label>
+    <textarea id="url" name="url" required maxlength="4000" inputmode="url"
+      data-i18n-placeholder="placeholder" placeholder="https://github.com/…"></textarea>
+    <input type="hidden" name="token" value="__SESSION_TOKEN__">
+    <button id="send" type="submit" data-i18n="send">发送到电视</button>
+    <p id="status" class="status" role="status" aria-live="polite"></p>
+  </form>
+  <p class="hint" data-i18n="hint">手机和电视需要连接同一个 Wi-Fi。只在电视停留在“添加来源”页面时可以发送。</p>
+</div>
+<script>
+  (function () {
+    var en = !/^zh/i.test(navigator.language || "");
+    var text = en ? {
+      connected: "Connected to TV", title: "Send a source to your TV",
+      intro: "Paste a GitHub repository, a media file or an HTTPS stream. The TV starts discovering and playing it.",
+      label: "Source address", placeholder: "https://github.com/…", send: "Send to TV",
+      hint: "Your phone and TV must be on the same Wi-Fi. Sending works while the TV shows the Add source page.",
+      sending: "Sending…", ok: "Sent. Check your TV.", url: "This address is not supported. Use an HTTPS address.",
+      session: "This page has expired. Scan the code on the TV again.", fail: "Could not reach the TV. Check the network and try again."
+    } : {
+      sending: "正在发送…", ok: "已发送，请在电视上查看。", url: "地址不受支持，请使用 HTTPS 地址。",
+      session: "页面已失效，请重新扫描电视上的二维码。", fail: "无法连接电视，请检查网络后重试。"
+    };
+    if (en) {
+      document.documentElement.lang = "en";
+      document.querySelectorAll("[data-i18n]").forEach(function (node) { node.textContent = text[node.getAttribute("data-i18n")]; });
+      document.querySelectorAll("[data-i18n-placeholder]").forEach(function (node) { node.placeholder = text[node.getAttribute("data-i18n-placeholder")]; });
+      document.title = "PlayTV · " + text.title;
+    }
+    var form = document.getElementById("form"), send = document.getElementById("send"), status = document.getElementById("status");
+    function show(message, kind) { status.textContent = message; status.className = "status " + (kind || ""); }
+    form.addEventListener("submit", function (event) {
+      event.preventDefault();
+      send.disabled = true;
+      show(text.sending);
+      var body = new URLSearchParams(new FormData(form)).toString();
+      fetch("/submit", { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: body })
+        .then(function (response) { return response.text().then(function (reason) { return { ok: response.ok, reason: reason }; }); })
+        .then(function (result) {
+          if (result.ok) { show(text.ok, "ok"); form.url.value = ""; }
+          else show(result.reason === "url" ? text.url : result.reason === "session" ? text.session : text.fail, "error");
+        })
+        .catch(function () { show(text.fail, "error"); })
+        .then(function () { send.disabled = false; });
+    });
+  })();
+</script>
+</body>
+</html>

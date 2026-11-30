@@ -110,6 +110,41 @@ class SourceRepositoryTest {
         assertFalse("https://example.org/deeper" in visited)
     }
 
+    @Test fun repositoryItemsRecordTheFolderTheyWereFoundIn() = runBlocking {
+        val fake = FakeService()
+        fake.bodies["https://raw.githubusercontent.com/example/repo/HEAD/README.md"] = "text/plain" to
+            "[ext](https://cdn.example/clip.mp4) [linked](https://github.com/other/project) " +
+                "[full ref](https://raw.githubusercontent.com/example/repo/refs/heads/main/vod/films.m3u)"
+        fake.bodies["https://raw.githubusercontent.com/example/repo/refs/heads/main/vod/films.m3u"] = "text/plain" to
+            "#EXTM3U\n#EXTINF:-1 group-title=\"Drama\",D1\nhttps://tv.example/d1.mp4\n"
+        fake.bodies["https://raw.githubusercontent.com/other/project/HEAD/README.md"] = "text/plain" to
+            "[video](https://example.org/other.mp4)"
+        fake.treeResult = GithubTreeDto(false, listOf(GithubTreeEntryDto("movies/a.mp4", "blob"),
+            GithubTreeEntryDto("live/tv.m3u", "blob"), GithubTreeEntryDto("live/one.m3u8", "blob")))
+        fake.bodies["https://raw.githubusercontent.com/example/repo/main/movies/a.mp4"] = "video/mp4" to "binary"
+        fake.bodies["https://raw.githubusercontent.com/example/repo/main/live/tv.m3u"] = "text/plain" to
+            "#EXTM3U\n#EXTINF:-1 group-title=\"News\",N1\nhttps://tv.example/n1.m3u8\n#EXTINF:-1,Plain\nhttps://tv.example/p.m3u8\n"
+        fake.bodies["https://raw.githubusercontent.com/example/repo/main/live/one.m3u8"] = "application/vnd.apple.mpegurl" to
+            "#EXTM3U\n#EXT-X-TARGETDURATION:6\nsegment.ts"
+        val result = SourceRepository(fake).discover("https://github.com/example/repo")
+        val folders = result.items.associate { it.url to it.folder }
+        assertEquals(listOf("README.md"), folders["https://cdn.example/clip.mp4"])
+        // A linked repository is a folder of its own; its README lists the video like this one's does.
+        assertEquals(listOf("README.md", "other/project", "README.md"), folders["https://example.org/other.mp4"])
+        assertEquals(listOf("movies"), folders["https://raw.githubusercontent.com/example/repo/main/movies/a.mp4"])
+        assertEquals(listOf("vod", "films.m3u", "Drama"), folders["https://tv.example/d1.mp4"])
+        assertEquals(listOf("live", "tv.m3u", "News"), folders["https://tv.example/n1.m3u8"])
+        assertEquals(listOf("live", "tv.m3u"), folders["https://tv.example/p.m3u8"])
+        // A list address that is itself one stream stays a file in its directory.
+        assertEquals(listOf("live"), folders["https://raw.githubusercontent.com/example/repo/main/live/one.m3u8"])
+    }
+
+    @Test fun singleAddressSourcesSitAtTheRoot() = runBlocking {
+        val fake = FakeService()
+        fake.bodies["https://example.org/video"] = "video/mp4" to "binary"
+        assertEquals(listOf(emptyList<String>()), SourceRepository(fake).discover("https://example.org/video").items.map { it.folder })
+    }
+
     @Test fun linkedEndpointsCanReturnJsonOrPlaylistWithoutFileExtensions() = runBlocking {
         val fake = FakeService()
         fake.bodies["https://raw.githubusercontent.com/example/repo/HEAD/README.md"] = "text/plain" to

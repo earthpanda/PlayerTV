@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="s_tv_home_library">片库</string>
+    <string name="s_tv_home_add">添加来源</string>
+    <string name="s_library_by_source">按来源查看</string>
+    <string name="s_library_movie">电影</string>
+    <string name="s_library_series">剧集</string>
+    <string name="s_library_live">直播</string>
+    <string name="s_library_other">其他</string>
+    <string name="s_library_empty_caption">连接你的媒体资源库</string>
+    <string name="s_library_empty_headline">你的内容会出现在这里</string>
+    <string name="s_library_empty_body">片库会按来源，以及电影、剧集和直播分类展示；添加来源后即可浏览和播放自己的内容。</string>
+    <string name="s_library_empty_action">添加 Emby 或仓库链接</string>
+    <string name="s_library_emby_card">Emby · %1$s</string>
+    <string name="s_add_title">添加来源</string>
+    <string name="s_add_subtitle">仓库链接会自动查找其中的视频、播放列表和直播频道；Emby 服务器登录后加入片库。</string>
+    <string name="s_add_kind_repo">仓库链接</string>
+    <string name="s_add_kind_emby">Emby 服务器</string>
+    <string name="s_add_scan">手机扫码</string>
+    <string name="s_add_scan_hint">用手机相机扫描，打开发送页面</string>
+    <string name="s_add_or">或</string>
+    <string name="s_add_browser">浏览器打开</string>
+    <string name="s_add_step_network">手机与电视连接同一个 Wi-Fi</string>
+    <string name="s_add_step_browser">在手机浏览器输入上面的地址</string>
+    <string name="s_add_step_send">粘贴链接，点“发送到电视”</string>
+    <string name="s_add_waiting">正在等待手机发送…</string>
+    <string name="s_add_lan_starting">正在准备局域网接收…</string>
+    <string name="s_add_lan_unavailable">没有找到局域网连接，可以在上方直接输入链接</string>
+    <string name="s_add_lan_retry">重试</string>
+    <string name="s_add_received">已收到手机发送的链接</string>
+    <string name="s_emby_address">服务器地址，例如 http://192.168.1.10:8096</string>
+    <string name="s_emby_user">用户名</string>
+    <string name="s_emby_password">密码</string>
+    <string name="s_emby_connect">连接并添加</string>
+    <string name="s_emby_connecting">正在连接…</string>
+    <string name="s_emby_connected">已添加 %1$s，可在片库中查看</string>
+    <string name="s_emby_error_required">请填写服务器地址和用户名</string>
+    <string name="s_emby_error_address">服务器地址无效</string>
+    <string name="s_emby_error_http">HTTP 只能用于局域网地址（如 192.168.x.x 或 xxx.local），公网服务器请使用 HTTPS</string>
+    <string name="s_emby_error_unreachable">无法连接服务器，请检查地址和网络</string>
+    <string name="s_emby_error_credentials">用户名或密码错误</string>
+    <string name="s_emby_error_response">服务器响应无效，请确认这是 Emby 服务器</string>
+    <string name="s_emby_error_storage">保存失败，请重试</string>
+    <plurals name="s_library_count"><item quantity="other">%1$d 个来源</item></plurals>
+    <plurals name="s_library_source_items"><item quantity="other">%1$d 个条目</item></plurals>
+    <string name="s_emby_connect_http">确认使用 HTTP 连接</string>
+    <string name="s_emby_confirm_http">这是局域网 HTTP 地址，连接不加密：同一网络中的其他设备可能看到密码和播放内容。确认后再次选择“确认使用 HTTP 连接”。</string>
+    <string name="s_emby_eyebrow">Emby 媒体库</string>
+    <string name="s_emby_signed_in_as">以 %1$s 登录</string>
+    <string name="s_emby_series_label">剧集</string>
+    <string name="s_emby_minutes">%1$d 分钟</string>
+    <string name="s_emby_episode_title">第 %1$d 集 · %2$s</string>
+    <string name="s_emby_loading">正在读取媒体库…</string>
+    <string name="s_emby_empty">这里还没有可播放的内容</string>
+    <string name="s_emby_no_libraries">这个账号没有可浏览的视频媒体库</string>
+    <string name="s_emby_retry">重试</string>
+    <string name="s_emby_error_missing">找不到这台 Emby 服务器，请回到片库重新添加</string>
+    <string name="s_emby_error_signed_out">登录已失效，请在“添加来源”中重新连接这台服务器</string>
+    <string name="s_emby_error_not_found">内容已不存在，可能已从服务器上移除</string>
+    <string name="s_emby_browse_failed">读取媒体库失败，请稍后重试</string>
+    <plurals name="s_emby_episode_count"><item quantity="other">%1$d 集</item></plurals>
+    <string name="s_emby_play_no_stream">服务器没有提供这台电视可以播放的版本</string>
+    <string name="s_cover_kicker_movie">电影</string>
+    <string name="s_cover_kicker_series">剧集</string>
+    <string name="s_cover_kicker_other">视频</string>
+    <string name="s_library_today">今天</string>
+    <string name="s_library_yesterday">昨天</string>
+    <!-- Source disk page (docs/feature/source-library.md, 来源磁盘浏览) -->
+    <string name="s_browse_eyebrow">来源</string>
+    <string name="s_browse_path_separator">" › "</string>
+    <plurals name="s_browse_total"><item quantity="other">共 %1$d 个文件</item></plurals>
+    <plurals name="s_browse_folder_count"><item quantity="other">文件夹 · %1$d 项</item></plurals>
+    <string name="s_browse_refreshing">正在更新</string>
+    <string name="s_browse_refresh_failed">更新失败，显示的是上次保存的内容</string>
+    <string name="s_browse_empty">这个来源里还没有找到可播放的内容</string>
+    <string name="s_browse_missing">这个来源已不存在</string>
+</resources>

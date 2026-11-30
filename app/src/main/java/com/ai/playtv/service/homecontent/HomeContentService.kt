@@ -13,16 +13,48 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.util.Locale
 
-/** The only public navigation actions understood by the current source-entry screen. */
+/** Public navigation actions understood by the source-entry screen; any other value is ignored there. */
 object HomeContentActions {
     const val EXTRA = "com.gentv.tv.home.ACTION_ID"
     const val SHARE_CODE = "share-code"
     const val HISTORY = "history"
     const val SEARCH = "search"
+    /** Library row (debug): resolved again when chosen, so no source or item id travels in the action. */
+    const val CONTINUE_WATCHING = "continue-watching"
+    const val RECENT_CHANNEL = "recent-channel"
+    const val RECENT_SOURCE = "recent-source"
     const val SOURCE_ENTRY = "com.ai.playtv.ui.test.sourceentry.SourceEntryActivity"
+    const val HOST_PACKAGE = "com.gentv.tv"
 }
 
-/** Bound GHCP provider: exposes only a public shortcut, never saved sources or viewing history. */
+/** One shortcut of the public summary, in display order. */
+data class HomeShortcut(val id: String, val title: String, val subtitle: String)
+
+/** What the host asked for, already checked to come from [HomeContentActions.HOST_PACKAGE]. */
+data class HomeContentRequest(
+    /** Calling UID of the request; personal content additionally needs its signing certificate trusted. */
+    val hostUid: Int,
+    val chinese: Boolean,
+    /** Flattened entry Activity that every item opens. */
+    val activity: String,
+    /** The host declared it shows `summary` item images (optional capability, see docs/feature/gentv-desktop-display.md). */
+    val summaryIcon: Boolean,
+    val shortcuts: List<HomeShortcut>,
+)
+
+/**
+ * Variant content for the desktop, implemented by the Application. Runs on the service worker thread;
+ * returns the complete snapshot, or null to send the public shortcuts. It must answer well within the
+ * host's request timeout (about one second).
+ */
+interface HomeContentSource {
+    fun snapshot(request: HomeContentRequest): JSONObject?
+}
+
+/**
+ * Bound GHCP provider. Without a [HomeContentSource] it exposes only the public shortcuts, never
+ * saved sources or viewing history; the debug variant adds the library row for a trusted host.
+ */
 class HomeContentService : Service() {
     private lateinit var worker: HandlerThread
     private lateinit var endpoint: Messenger
@@ -42,7 +74,7 @@ class HomeContentService : Service() {
 
     private fun handleRequest(request: Message): Boolean {
         if (request.what != 1 || request.replyTo == null) return true
-        if (packageManager.getPackagesForUid(request.sendingUid)?.contains("com.gentv.tv") != true) return true
+        if (packageManager.getPackagesForUid(request.sendingUid)?.contains(HomeContentActions.HOST_PACKAGE) != true) return true
         if (request.data.getInt("protocolMajor", 0) != 1) return true
 
         val locale = request.data.getString("locale").orEmpty()
@@ -50,33 +82,29 @@ class HomeContentService : Service() {
             else Locale.forLanguageTag(locale).language == "zh"
         val launch = packageManager.getLeanbackLaunchIntentForPackage(packageName)
             ?: packageManager.getLaunchIntentForPackage(packageName)
-        val items = JSONArray()
-        launch?.component?.let { component ->
+        val component = launch?.component
+        val snapshot = if (component != null && component.className == HomeContentActions.SOURCE_ENTRY) {
             val activity = component.flattenToShortString()
-            if (component.className == HomeContentActions.SOURCE_ENTRY) {
-                fun addAction(id: String, title: String, subtitle: String) {
-                    items.put(JSONObject().put("id", id).put("title", title).put("subtitle", subtitle)
-                        .put("activity", activity).put("actionId", id))
-                }
-                addAction(HomeContentActions.SHARE_CODE,
-                    if (chinese) "输入分享码" else "Enter share code",
-                    if (chinese) "通过分享码解析播放源" else "Open a shared playback source")
-                addAction(HomeContentActions.HISTORY,
-                    if (chinese) "播放记录" else "History",
-                    if (chinese) "查看历史播放源" else "View source history")
-                addAction(HomeContentActions.SEARCH,
-                    if (chinese) "搜索" else "Search",
-                    if (chinese) "搜索已保存的频道和影片" else "Search saved channels and videos")
-            } else {
-                // Other build variants do not yet have the source-entry navigation.
-                items.put(JSONObject().put("id", "open-playtv")
-                    .put("title", if (chinese) "打开 PlayTV" else "Open PlayTV")
-                    .put("activity", activity))
+            val shortcuts = shortcuts(chinese)
+            val personal = try {
+                (application as? HomeContentSource)?.snapshot(HomeContentRequest(request.sendingUid, chinese, activity,
+                    request.data.getBoolean("summaryIcon", false), shortcuts))
+            } catch (_: RuntimeException) {
+                null // The public shortcuts stay available when the library cannot be read.
             }
+            personal ?: summary(chinese, JSONArray().apply {
+                shortcuts.forEach { put(shortcutItem(it, activity)) }
+            })
+        } else {
+            // Other build variants do not yet have the source-entry navigation.
+            summary(chinese, JSONArray().apply {
+                component?.let {
+                    put(JSONObject().put("id", "open-playtv")
+                        .put("title", if (chinese) "打开 PlayTV" else "Open PlayTV")
+                        .put("activity", it.flattenToShortString()))
+                }
+            })
         }
-        val snapshot = JSONObject().put("protocolMajor", 1).put("snapshotId", "playtv-shortcuts-2")
-            .put("template", "summary").put("privacy", "public").put("ttlSeconds", 300)
-            .put("title", if (chinese) "Gen 视频" else "Gen Video").put("items", items)
         val response = Message.obtain(null, 2).apply {
             arg1 = request.arg1
             data = Bundle().apply { putString("snapshot", snapshot.toString()) }
@@ -87,5 +115,27 @@ class HomeContentService : Service() {
             // The host may have left the home screen while the reply was being prepared.
         }
         return true
+    }
+
+    companion object {
+        /** The public shortcuts, in display order. */
+        fun shortcuts(chinese: Boolean): List<HomeShortcut> = listOf(
+            HomeShortcut(HomeContentActions.SHARE_CODE, if (chinese) "输入分享码" else "Enter share code",
+                if (chinese) "通过分享码解析播放源" else "Open a shared playback source"),
+            HomeShortcut(HomeContentActions.HISTORY, if (chinese) "播放记录" else "History",
+                if (chinese) "查看历史播放源" else "View source history"),
+            HomeShortcut(HomeContentActions.SEARCH, if (chinese) "搜索" else "Search",
+                if (chinese) "搜索已保存的频道和影片" else "Search saved channels and videos"),
+        )
+
+        fun shortcutItem(shortcut: HomeShortcut, activity: String): JSONObject = JSONObject()
+            .put("id", shortcut.id).put("title", shortcut.title).put("subtitle", shortcut.subtitle)
+            .put("activity", activity).put("actionId", shortcut.id)
+
+        /** The public snapshot: `summary`, unchanged for hosts without optional capabilities. */
+        fun summary(chinese: Boolean, items: JSONArray): JSONObject = JSONObject()
+            .put("protocolMajor", 1).put("snapshotId", "playtv-shortcuts-2")
+            .put("template", "summary").put("privacy", "public").put("ttlSeconds", 300)
+            .put("title", if (chinese) "Gen 视频" else "Gen Video").put("items", items)
     }
 }

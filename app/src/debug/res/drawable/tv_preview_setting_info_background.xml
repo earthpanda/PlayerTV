@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Read-only info block: quiet at rest, one step lighter when focus scrolls onto it. -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_focused="true">
+        <shape><solid android:color="@color/tv_preview_surface_raised" /><corners android:radius="8pt" /></shape>
+    </item>
+    <item>
+        <shape><solid android:color="#00000000" /><corners android:radius="8pt" /></shape>
+    </item>
+</selector>

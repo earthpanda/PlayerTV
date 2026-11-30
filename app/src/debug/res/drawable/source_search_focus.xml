@@ -1,5 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Keyboard key: 8% white tile with a 16% hairline; warm white when focused. -->
 <selector xmlns:android="http://schemas.android.com/apk/res/android">
-    <item android:state_focused="true"><shape><gradient android:angle="0" android:startColor="#20C4EE" android:endColor="#3283F5" /></shape></item>
-    <item android:drawable="@android:color/transparent" />
+    <item android:state_focused="true">
+        <shape><solid android:color="@color/tv_preview_focus_warm" /><corners android:radius="4pt" /></shape>
+    </item>
+    <item>
+        <shape><solid android:color="@color/tv_preview_surface" /><stroke android:width="0.5pt" android:color="@color/tv_preview_hairline" /><corners android:radius="4pt" /></shape>
+    </item>
 </selector>

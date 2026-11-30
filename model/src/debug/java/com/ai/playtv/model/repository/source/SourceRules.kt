@@ -123,11 +123,19 @@ object SourceRules {
         else -> SourceKind.UNKNOWN
     }
     data class ParsedPlaylist(val items: List<ImportedSource>, val skipped: Boolean)
+    /**
+     * Entries of an M3U or TXT channel list. An entry's group (M3U `group-title` or `#EXTGRP`, or the
+     * TXT `名称,#genre#` heading above it) becomes its one-segment [ImportedSource.folder]; entries
+     * without a group have no folder, meaning the list itself.
+     */
     fun playlist(base: URI, content: String, txt: Boolean = false): ParsedPlaylist {
         var title: String? = null
         var channelId: String? = null
         var logoUrl: String? = null
+        var group: String? = null
+        var genre: String? = null
         var skipped = false
+        fun reset() { title = null; channelId = null; logoUrl = null; group = null }
         val items = buildList {
             for (line in content.lineSequence()) {
                 val value = line.trim().trimStart('\uFEFF').trim()
@@ -139,16 +147,20 @@ object SourceRules {
                     logoUrl = extinfAttribute(attributes, "tvg-logo")?.let { candidate ->
                         runCatching { checkedUrl(base.resolve(candidate).toString()).toString() }.getOrNull()
                     }
+                    group = extinfAttribute(attributes, "group-title")?.trim()?.ifEmpty { null } ?: group
                 }
+                else if (value.startsWith("#EXTGRP:", true)) group = value.substringAfter(':').trim().ifEmpty { null }
                 else if (value.isNotEmpty() && !value.startsWith('#')) {
-                    if (value.contains(",#genre#", true)) { title = null; channelId = null; logoUrl = null; continue }
+                    if (value.contains(",#genre#", true)) { genre = value.substringBefore(',').trim().ifEmpty { null }; reset(); continue }
                     val isTxtChannel = value.contains(',') && !value.startsWith("http", true)
                     val target = if (isTxtChannel) value.substringAfter(',').trim() else value
-                    if (txt && !target.startsWith("https://", true) && !target.startsWith("http://", true)) { skipped = true; title = null; channelId = null; logoUrl = null; continue }
+                    if (txt && !target.startsWith("https://", true) && !target.startsWith("http://", true)) { skipped = true; reset(); continue }
                     if (isTxtChannel) title = value.substringBefore(',').trim().ifEmpty { null }
-                    val url = try { checkedUrl(base.resolve(target).toString()).toString() } catch (_: Exception) { skipped = true; title = null; channelId = null; logoUrl = null; continue }
-                    add(ImportedSource(url, title ?: URI(url).path.substringAfterLast('/').ifEmpty { URI(url).host }, url, SourceKind.UNKNOWN, channelId, logoUrl))
-                    title = null; channelId = null; logoUrl = null
+                    val url = try { checkedUrl(base.resolve(target).toString()).toString() } catch (_: Exception) { skipped = true; reset(); continue }
+                    val folder = (group ?: genre)?.let { listOf(it) }
+                    add(ImportedSource(url, title ?: URI(url).path.substringAfterLast('/').ifEmpty { URI(url).host }, url, SourceKind.UNKNOWN,
+                        channelId, logoUrl, folder))
+                    reset()
                 }
             }
         }.fold(linkedMapOf<String, ImportedSource>()) { unique, item ->

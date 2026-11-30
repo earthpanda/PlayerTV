@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Source card disk icon, original artwork made at the user's request (see docs/rule/design-resource-map.md).
+     A drive seen slightly from above: a translucent lid face, a solid front face with a drive slot and
+     a power lens cut through so the card gradient shows inside, and a soft ground shadow. White only;
+     drawn for the 52pt slot (the drive itself spans ~39pt, matching the reference symbol size 40) on the vivid source tiles. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+    <!-- Ground shadow. -->
+    <path android:pathData="M10,39.6 A14,1.5 0 1 0 38,39.6 A14,1.5 0 1 0 10,39.6 Z"
+        android:fillColor="#24000000" />
+    <!-- Lid face, brighter at the far edge. -->
+    <path android:pathData="M13,12 H35 Q37,12 37.8,13.83 L39.7,18.17 Q40.5,20 38.5,20 H9.5 Q7.5,20 8.3,18.17 L10.2,13.83 Q11,12 13,12 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="linear" android:startX="24" android:startY="12" android:endX="24" android:endY="20">
+                <item android:offset="0" android:color="#C2FFFFFF" />
+                <item android:offset="1" android:color="#6BFFFFFF" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <!-- Front face with the drive slot and the power lens cut out. -->
+    <path android:fillType="evenOdd" android:fillColor="#FFFFFFFF"
+        android:pathData="M10,22 H38 A4,4 0 0 1 42,26 V33 A4,4 0 0 1 38,37 H10 A4,4 0 0 1 6,33 V26 A4,4 0 0 1 10,22 Z
+            M12,28.75 H23.5 A1,1 0 0 1 23.5,30.75 H12 A1,1 0 0 1 12,28.75 Z
+            M33.4,29.75 A2.6,2.6 0 1 0 38.6,29.75 A2.6,2.6 0 1 0 33.4,29.75 Z" />
+    <!-- Power light inside the lens. -->
+    <path android:pathData="M34.85,29.75 A1.15,1.15 0 1 0 37.15,29.75 A1.15,1.15 0 1 0 34.85,29.75 Z"
+        android:fillColor="#FFFFFFFF" />
+</vector>

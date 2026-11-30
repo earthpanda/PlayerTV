@@ -11,6 +11,12 @@ data class NetworkConfig(
     val writeTimeoutSeconds: Long = 30,
     val callTimeoutSeconds: Long = 60,
     val allowCleartext: Boolean = false,
+    /**
+     * OkHttp connection recovery (a stale pooled connection or an unreachable route is retried on a
+     * fresh one). Off by default; a backend that turns it on records why its requests are safe to
+     * resend. This is not business-level retry.
+     */
+    val retryOnConnectionFailure: Boolean = false,
     val gzipCompatibility: Boolean = false,
     val interceptors: List<Interceptor> = emptyList(),
     val networkInterceptors: List<Interceptor> = emptyList(),

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Settings panel backdrop: darkens only toward the panel so the picture on the left stays readable
+     while aspect ratio and subtitle size change behind it. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android">
+    <gradient android:angle="0" android:startColor="#00000000" android:centerColor="#1F000000"
+        android:centerX="0.45" android:endColor="#B3000000" />
+</shape>

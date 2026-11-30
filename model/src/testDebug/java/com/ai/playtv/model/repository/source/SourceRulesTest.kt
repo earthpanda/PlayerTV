@@ -19,6 +19,15 @@ class SourceRulesTest {
         assertEquals("https://example.org/live.m3u8", parsed.items[0].url)
         assertTrue(parsed.skipped)
     }
+    @Test fun playlistGroupsBecomeOneLevelFolders() {
+        val m3u = SourceRules.playlist(URI("https://example.org/tv.m3u"),
+            "#EXTM3U\n#EXTINF:-1 group-title=\"央视\",CCTV-1\nhttps://example.org/1.m3u8\n" +
+                "#EXTINF:-1,Plain\nhttps://example.org/2.m3u8\n#EXTINF:-1,Grouped\n#EXTGRP:News\nhttps://example.org/3.m3u8\n")
+        assertEquals(listOf(listOf("央视"), null, listOf("News")), m3u.items.map { it.folder })
+        val txt = SourceRules.playlist(URI("https://example.org/tv.txt"),
+            "卫视,#genre#\n湖南卫视,https://example.org/h.m3u8\n浙江卫视,https://example.org/z.m3u8\n", txt = true)
+        assertEquals(listOf(listOf("卫视"), listOf("卫视")), txt.items.map { it.folder })
+    }
     @Test fun findsGithubAttachmentsButKeepsCloudSharesSeparate() {
         val text = "[demo](https://github.com/user-attachments/assets/abc) [file](https://example.org/a.mp4) [share](https://pan.quark.cn/s/abc)"
         assertEquals(2, SourceRules.markdownLinks(text).size)

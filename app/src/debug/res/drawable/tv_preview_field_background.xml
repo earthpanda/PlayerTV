@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Read-only search field box: 10% white, 18% hairline, radius 8 (reference search field). -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android">
+    <solid android:color="@color/tv_preview_surface_raised" />
+    <stroke android:width="0.5pt" android:color="#2EFFFFFF" />
+    <corners android:radius="4pt" />
+</shape>

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- One library shelf: a row title over a horizontal list of cards. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="wrap_content"
+    android:layout_marginTop="14pt" android:orientation="vertical" android:clipChildren="false" android:clipToPadding="false"
+    android:visibility="gone">
+    <TextView android:id="@+id/shelf_title" android:layout_width="wrap_content" android:layout_height="wrap_content"
+        android:fontFamily="sans-serif-medium" android:textColor="@color/tv_preview_text_primary" android:textSize="15pt" />
+    <androidx.leanback.widget.HorizontalGridView android:id="@+id/shelf_row" android:layout_width="match_parent"
+        android:layout_height="118pt" android:layout_marginTop="4pt" android:layout_marginStart="-8pt" android:paddingStart="8pt" android:clipChildren="false" android:clipToPadding="false"
+        android:paddingTop="6pt" android:paddingBottom="4pt" />
+</LinearLayout>

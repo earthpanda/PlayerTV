@@ -1,10 +1,13 @@
 package com.ai.playtv.model.contract.sourcesearch
 
+import com.ai.playtv.model.bean.domain.library.LibraryCategory
 import com.ai.playtv.model.contract.mvi.UiEffect
 import com.ai.playtv.model.contract.mvi.UiEvent
 import com.ai.playtv.model.contract.mvi.UiState
 
-data class SearchRow(val historyId: String, val itemId: String, val name: String, val artworkRevision: String? = null)
+/** One search result; [category] is the library shelf it would sit on, which picks its cover the same way. */
+data class SearchRow(val historyId: String, val itemId: String, val name: String,
+    val category: LibraryCategory = LibraryCategory.OTHER)
 data class SourceSearchState(
     val query: String = "", val rows: List<SearchRow> = emptyList(),
     val loading: Boolean = true, val failed: Boolean = false,

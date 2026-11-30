@@ -10,11 +10,16 @@ import android.view.MotionEvent
 import android.view.SurfaceHolder
 import android.view.View
 import android.view.ViewConfiguration
+import android.util.TypedValue
+import android.widget.FrameLayout
+import com.ai.playtv.base.util.pt
+import com.ai.playtv.model.bean.domain.player.SubtitleSize
 import androidx.activity.OnBackPressedCallback
 import androidx.lifecycle.ViewModelProvider
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import com.ai.playtv.R
+import com.ai.playtv.ui.test.sourceentry.MediaTitle
 import com.ai.playtv.SourcePreviewApplication
 import com.ai.playtv.base.ui.message.MessageController
 import com.ai.playtv.databinding.ActivityTvPlaybackBinding
@@ -22,6 +27,8 @@ import com.ai.playtv.di.viewModelFactory
 import com.ai.playtv.di.NetworkDependencies
 import com.ai.playtv.di.sourceNetworkConfig
 import com.ai.playtv.model.network.service.source.GithubSourceService
+import com.ai.playtv.model.repository.emby.EmbyBrowseError
+import com.ai.playtv.model.repository.emby.EmbyBrowseException
 import com.ai.playtv.model.repository.source.SourceRepository
 import com.ai.playtv.model.bean.domain.source.ImportedSource
 import com.ai.playtv.model.bean.domain.source.SourceKind
@@ -42,6 +49,13 @@ class TvPlaybackActivity : BaseMviActivity<ActivityTvPlaybackBinding, TvPlayback
         const val EXTRA_SESSION_ID = "source_session_id"
         const val EXTRA_HISTORY_ID = "source_history_id"
         const val EXTRA_ITEM_ID = "source_item_id"
+        /** With [EXTRA_HISTORY_ID]: folder of the source's disk page (string list, empty for the root) whose files form the playlist. */
+        const val EXTRA_HISTORY_FOLDER = "source_history_folder"
+        /** Emby playlist: server id, item ids and [EXTRA_NAMES]; [EXTRA_ITEM_ID] is the item to start. */
+        const val EXTRA_EMBY_SERVER_ID = "emby_server_id"
+        const val EXTRA_EMBY_ITEM_IDS = "emby_item_ids"
+        /** With [EXTRA_HISTORY_ID] and [EXTRA_ITEM_ID]: position in ms to continue that item from. */
+        const val EXTRA_START_MS = "source_start_ms"
     }
     override val viewModelClass = TvPlaybackViewModel::class.java
     override fun createViewModelFactory(): ViewModelProvider.Factory =
@@ -57,10 +71,25 @@ class TvPlaybackActivity : BaseMviActivity<ActivityTvPlaybackBinding, TvPlayback
             val sources = urls.mapIndexed { i, url -> ImportedSource(url, names.getOrNull(i) ?: url, url,
                 SourceKind.entries.firstOrNull { it.name == kinds.getOrNull(i) } ?: SourceKind.UNKNOWN) }
             val initial = session?.state?.value?.result?.items ?: sources
+            val embyServerId = intent.getStringExtra(EXTRA_EMBY_SERVER_ID)
+            if (embyServerId != null) {
+                // Emby items carry no URL here; the server is asked for a stream when each one starts.
+                val embyItems = intent.getStringArrayListExtra(EXTRA_EMBY_ITEM_IDS).orEmpty().mapIndexed { i, id ->
+                    ImportedSource(id, names.getOrNull(i) ?: id, "", SourceKind.MEDIA)
+                }
+                return@viewModelFactory TvPlaybackViewModel(applicationContext,
+                    SourceRepository(network.service(GithubSourceService::class.java)), network, embyItems, false,
+                    initialItemId = intent.getStringExtra(EXTRA_ITEM_ID), settings = app.playerSettings) { item ->
+                    val server = app.embyServers.find(embyServerId)
+                        ?: throw EmbyBrowseException(EmbyBrowseError.SIGNED_OUT)
+                    app.embyLibrary.streamUrl(server, item.id).getOrThrow()
+                }
+            }
             TvPlaybackViewModel(applicationContext, SourceRepository(network.service(GithubSourceService::class.java)), network,
                 initial, session?.state?.value?.result?.partial ?: intent.getBooleanExtra(EXTRA_PARTIAL, false),
                 owner, sessionId, session, app.sourceHistory, intent.getStringExtra(EXTRA_HISTORY_ID),
-                intent.getStringExtra(EXTRA_ITEM_ID))
+                intent.getStringExtra(EXTRA_ITEM_ID), intent.getStringArrayListExtra(EXTRA_HISTORY_FOLDER)?.toList(),
+                app.playerSettings, app.playbackProgress, intent.getLongExtra(EXTRA_START_MS, 0L))
         }
 
     private val handler = Handler(Looper.getMainLooper())
@@ -82,10 +111,15 @@ class TvPlaybackActivity : BaseMviActivity<ActivityTvPlaybackBinding, TvPlayback
     private val playlistBack = object : OnBackPressedCallback(false) {
         override fun handleOnBackPressed() = closePlaylist()
     }
+    private lateinit var settingsPanel: PlayerSettingsPanel
+    private val settingsBack = object : OnBackPressedCallback(false) {
+        override fun handleOnBackPressed() { if (!settingsPanel.back()) closeSettings() }
+    }
     private val hideControls = Runnable {
         if (canHideControls()) {
             binding.topControls.visibility = View.GONE
             binding.bottomControls.visibility = View.GONE
+            placeSubtitle()
         }
     }
     private val seekTimeout = Runnable {
@@ -133,6 +167,13 @@ class TvPlaybackActivity : BaseMviActivity<ActivityTvPlaybackBinding, TvPlayback
         binding.video.setOnTouchListener { _, event -> onVideoTouch(event) }
         binding.toggle.setOnClickListener { showControls(); togglePlayback() }
         onBackPressedDispatcher.addCallback(this, playlistBack)
+        onBackPressedDispatcher.addCallback(this, settingsBack)
+        settingsPanel = PlayerSettingsPanel(this, binding.settingsOverlay, binding.settingsTitle, binding.settingsSubtitle,
+            binding.settingsHint, binding.settingsList) { viewModel.onEvent(it) }
+        binding.settingsOverlay.setOnClickListener { closeSettings() }
+        binding.settingsButton.setOnClickListener { openSettings() }
+        binding.videoFrame.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> placePicture() }
+        binding.bottomControls.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> placeSubtitle() }
         binding.playlistOverlay.setOnClickListener { closePlaylist() }
         binding.playlist.setNumColumns(1)
         binding.playlist.adapter = sourceAdapter
@@ -213,12 +254,19 @@ class TvPlaybackActivity : BaseMviActivity<ActivityTvPlaybackBinding, TvPlayback
             getString(R.string.s_tv_preview_stop_failed)
         } else if (state.error == SOURCE_UNAVAILABLE) {
             getString(R.string.s_tv_preview_source_unavailable)
+        } else if (state.error == SOURCE_UNREACHABLE) {
+            getString(R.string.s_tv_preview_source_unreachable)
+        } else if (state.error == EMBY_NO_STREAM) {
+            getString(R.string.s_emby_play_no_stream)
+        } else if (state.error == EMBY_SIGNED_OUT) {
+            getString(R.string.s_emby_error_signed_out)
         } else if (state.error != null) {
             getString(R.string.s_tv_preview_status_with_error, status)
         } else status
         val sourceName = state.activeName ?: getString(R.string.s_tv_preview_no_source)
-        binding.title.text = getString(if (shownPhase == "PLAYING") R.string.s_tv_preview_now_playing
-            else R.string.s_tv_preview_source_title, sourceName)
+        // One steady label above the title; the status chip already says playing, paused or buffering.
+        binding.eyebrow.setText(R.string.s_tv_preview_source_label)
+        binding.title.text = state.activeName?.let(MediaTitle::label) ?: sourceName
         binding.toggle.setText(if (shownPhase in setOf("PLAYING", "BUFFERING", "PREPARING"))
             R.string.s_tv_preview_pause else R.string.s_tv_preview_play)
         sourceAdapter.submitList(state.imported.map {
@@ -232,8 +280,68 @@ class TvPlaybackActivity : BaseMviActivity<ActivityTvPlaybackBinding, TvPlayback
             state.importPartial -> getString(R.string.s_tv_import_partial)
             else -> ""
         }
+        binding.importStatus.visibility = if (binding.importStatus.text.isEmpty()) View.GONE else View.VISIBLE
         renderProgress()
+        renderSettings(state)
         if (pending != null && pendingSeek == null) scheduleHide()
+    }
+
+    /** Subtitle text and size, picture geometry and the open settings panel follow the page state. */
+    private fun renderSettings(state: TvPlaybackState) {
+        val text = state.subtitleText
+        binding.subtitle.text = text.orEmpty()
+        binding.subtitle.visibility = if (text.isNullOrBlank() || state.hideVideo) View.GONE else View.VISIBLE
+        val size = when (state.preferences.subtitleSize) {
+            SubtitleSize.SMALL -> 16
+            SubtitleSize.STANDARD -> 21
+            SubtitleSize.LARGE -> 27
+            SubtitleSize.EXTRA -> 34
+        }
+        binding.subtitle.setTextSize(TypedValue.COMPLEX_UNIT_PX, size.pt.toFloat())
+        placePicture()
+        settingsPanel.render(state)
+    }
+
+    /** Lays the video view out at the picture's ratio and scales it for the chosen aspect mode. */
+    private fun placePicture() {
+        val frame = PictureGeometry.frame(state.preferences.picture, state.videoAspect,
+            binding.videoFrame.width, binding.videoFrame.height)
+        if (frame.width <= 0 || frame.height <= 0) return
+        val params = binding.video.layoutParams as FrameLayout.LayoutParams
+        if (params.width != frame.width || params.height != frame.height) {
+            params.width = frame.width
+            params.height = frame.height
+            binding.video.layoutParams = params
+        }
+        binding.video.scaleX = frame.scaleX
+        binding.video.scaleY = frame.scaleY
+    }
+
+    /** Subtitles sit above the progress bar while the controls show, at the bottom otherwise. */
+    private fun placeSubtitle() {
+        val controls = binding.bottomControls
+        // The bar's top 80pt is its fade-in gradient; sit just above the status chip below it.
+        val lift = if (controls.visibility == View.VISIBLE) (controls.height - 112.pt).coerceAtLeast(0) else 0
+        binding.subtitle.animate().translationY(-lift.toFloat()).setDuration(180L).start()
+    }
+
+    private fun openSettings() {
+        if (binding.playlistOverlay.visibility == View.VISIBLE) closePlaylist()
+        handler.removeCallbacks(hideControls)
+        if (isPlayingForControls(state)) {
+            binding.topControls.visibility = View.GONE
+            binding.bottomControls.visibility = View.GONE
+            placeSubtitle()
+        }
+        settingsBack.isEnabled = true
+        settingsPanel.render(state)
+        settingsPanel.open()
+    }
+
+    private fun closeSettings() {
+        settingsBack.isEnabled = false
+        settingsPanel.close()
+        showControls()
     }
 
     private fun renderProgress() {
@@ -250,6 +358,7 @@ class TvPlaybackActivity : BaseMviActivity<ActivityTvPlaybackBinding, TvPlayback
     private fun showControls(scheduleHide: Boolean = true) {
         binding.topControls.visibility = View.VISIBLE
         binding.bottomControls.visibility = View.VISIBLE
+        placeSubtitle()
         binding.hint.setText(R.string.s_tv_preview_controls_hint)
         handler.removeCallbacks(hideControls)
         if (scheduleHide) scheduleHide()
@@ -272,7 +381,7 @@ class TvPlaybackActivity : BaseMviActivity<ActivityTvPlaybackBinding, TvPlayback
         displayedPhase(state) == "PLAYING" && !state.sourceResolving && state.error == null
 
     private fun canHideControls(): Boolean = isPlayingForControls(state) &&
-        binding.playlistOverlay.visibility != View.VISIBLE && heldKey == null && !videoTouchActive && !progressTracking && pendingSeek == null
+        binding.playlistOverlay.visibility != View.VISIBLE && !settingsPanel.visible && heldKey == null && !videoTouchActive && !progressTracking && pendingSeek == null
 
     private fun togglePlayback() {
         val pending = pendingSeek
@@ -319,8 +428,12 @@ class TvPlaybackActivity : BaseMviActivity<ActivityTvPlaybackBinding, TvPlayback
     }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
-        if (binding.playlistOverlay.visibility == View.VISIBLE) return super.dispatchKeyEvent(event)
+        if (binding.playlistOverlay.visibility == View.VISIBLE || settingsPanel.visible) return super.dispatchKeyEvent(event)
         when (event.keyCode) {
+            KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_MENU, KeyEvent.KEYCODE_SETTINGS -> {
+                if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) openSettings()
+                return true
+            }
             KeyEvent.KEYCODE_DPAD_DOWN -> {
                 if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) openPlaylist()
                 return true
@@ -416,6 +529,14 @@ class TvPlaybackActivity : BaseMviActivity<ActivityTvPlaybackBinding, TvPlayback
     override fun handleEffect(effect: TvPlaybackEffect) {
         when (effect) {
             TvPlaybackEffect.ServerForbidden -> messages.show(getString(R.string.s_tv_http_forbidden))
+            is TvPlaybackEffect.SettingRejected -> messages.show(getString(when (effect.setting) {
+                "SPEED" -> R.string.s_setting_rejected_speed
+                "AUDIO" -> R.string.s_setting_rejected_audio
+                "SUBTITLE" -> R.string.s_setting_rejected_subtitle
+                "LOOP" -> R.string.s_setting_rejected_loop
+                else -> R.string.s_setting_rejected_save
+            }))
+            TvPlaybackEffect.SleepFinished -> finish()
         }
     }
     private fun time(ms: Long): String {

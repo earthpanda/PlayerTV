@@ -1,12 +1,21 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Channel row in the reference source-row style (78 high, 8% fill, radius 8): number, name,
+     and a state label only when it carries meaning (playing shows in positive green). -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent" android:layout_height="wrap_content"
     android:layout_marginTop="4pt" android:background="@drawable/tv_preview_source_background"
     android:clickable="true" android:focusable="true" android:gravity="center_vertical"
-    android:minHeight="48pt" android:orientation="horizontal" android:paddingStart="14pt" android:paddingEnd="14pt">
+    android:minHeight="39pt" android:orientation="horizontal" android:paddingStart="9pt" android:paddingEnd="9pt">
+    <TextView android:id="@+id/source_index" android:layout_width="20pt" android:layout_height="wrap_content"
+        android:duplicateParentState="true" android:fontFeatureSettings="tnum" android:singleLine="true"
+        android:fontFamily="sans-serif-medium"
+        android:textColor="@color/tv_preview_row_secondary" android:textSize="9pt" />
     <TextView android:id="@+id/source_name" android:layout_width="0dp" android:layout_height="wrap_content"
-        android:layout_weight="1" android:ellipsize="marquee" android:marqueeRepeatLimit="marquee_forever"
-        android:singleLine="true" android:textColor="#FFFFFF" android:textSize="14pt" />
+        android:layout_marginStart="6pt" android:layout_weight="1" android:duplicateParentState="true"
+        android:ellipsize="marquee" android:marqueeRepeatLimit="marquee_forever" android:fontFamily="sans-serif-medium"
+        android:singleLine="true" android:textColor="@color/tv_preview_focus_text" android:textSize="12pt" />
     <TextView android:id="@+id/source_state" android:layout_width="wrap_content" android:layout_height="wrap_content"
-        android:layout_marginStart="12pt" android:textColor="#FFFFFF" android:textSize="12pt" />
+        android:layout_marginStart="10pt" android:drawablePadding="4pt" android:drawableTint="@color/tv_preview_status_text"
+        android:duplicateParentState="true" android:fontFamily="sans-serif-medium" android:singleLine="true"
+        android:textColor="@color/tv_preview_status_text" android:textSize="9pt" />
 </LinearLayout>
