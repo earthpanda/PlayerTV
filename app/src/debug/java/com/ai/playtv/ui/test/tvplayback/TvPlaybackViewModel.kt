@@ -271,6 +271,8 @@ class TvPlaybackViewModel(private val appContext: Context, private val repositor
             is TvPlaybackEvent.SelectImported -> selectImported(event.source)
             TvPlaybackEvent.Background -> {
                 background = true
+                // The process may be ended while in the background: keep the position reached so far.
+                saveProgress()
                 if (activePlayer.state.value.phase in setOf(PlaybackPhase.PLAYING, PlaybackPhase.BUFFERING, PlaybackPhase.PREPARING)) {
                     report(activePlayer.pause())
                 }
@@ -549,12 +551,19 @@ class TvPlaybackViewModel(private val appContext: Context, private val repositor
         val sourceId = historyId ?: return
         if (progress == null || streamResolver != null) return
         val item = importedSource ?: return
+        // Once the page is in the background the programme is paused and its position cannot move; what the
+        // player reports while the page is torn down (stopping, losing its surface) may read 0 and must not
+        // replace the position at leaving.
+        if (background) return
         if (snapshot.generation != sourceGeneration || pendingResume?.first == item.id) return
         val ended = snapshot.phase == PlaybackPhase.ENDED
         if (!ended && snapshot.phase !in setOf(PlaybackPhase.PLAYING, PlaybackPhase.PAUSED, PlaybackPhase.BUFFERING)) return
         val duration = snapshot.durationMs?.takeIf { snapshot.seekable && it > 0 }
-        val position = when { duration == null -> 0L; ended -> duration; else -> snapshot.positionMs.coerceIn(0L, duration) }
         val previous = pendingProgress
+        // Once this item's length is known, a snapshot without it is transient (the player stopping when
+        // the page closes, or reloading): keep the last real position instead of recording it as live at 0.
+        if (duration == null && previous?.itemId == item.id && previous.durationMs != null) return
+        val position = when { duration == null -> 0L; ended -> duration; else -> snapshot.positionMs.coerceIn(0L, duration) }
         if (previous != null && previous.itemId == item.id && previous.positionMs == position && previous.durationMs == duration) return
         pendingProgress = PlaybackProgress(sourceId, item.id, position, duration, System.currentTimeMillis())
         // The first save waits one interval, so a resume seek still settling is not written as the start.
