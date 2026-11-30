@@ -50,7 +50,7 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "PlayTV"
+rootProject.name = "Tivplay"
 include(":app")
 include(":model")
 include(":support")

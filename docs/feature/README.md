@@ -8,7 +8,7 @@
 - [播放设置](player-settings.md)：播放页右侧设置面板：画面比例、倍速、音轨、内嵌字幕与字号、播放完成后、定时关闭、解码方式与播放信息（debug，模拟器验证）。
 - [已保存条目搜索](source-search.md)：debug 入口中的本地搜索与播放跳转；待设备验收。
 - [分享码](share-code.md)：同机从桌面交接已保存的播放源链接（debug，待验证）；跨设备分享码和应用安装仍为草案。
-- [GenTV 桌面内容](gentv-home-content.md)：GHCP 1 最小公开入口，打开已安装的 PlayTV。
+- [GenTV 桌面内容](gentv-home-content.md)：GHCP 1 最小公开入口，打开已安装的 Tivplay。
 - [GenTV 桌面显示样式](gentv-desktop-display.md)：有片库时的桌面内容行（继续观看、最近直播、最近来源和三个快捷入口）；debug 已实现，待构建与设备验证。
 
 

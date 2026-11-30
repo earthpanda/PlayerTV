@@ -22,7 +22,7 @@ import com.ai.playtv.base.util.pt
  */
 object TvPreviewCardTiles {
     /** Card corner (nominal radius of the continuous corner); same value as `@dimen/tv_preview_card_corner`. */
-    const val CORNER_PT = 6f
+    const val CORNER_PT = 12f
     private val corner: Float get() = CORNER_PT.pt
 
     fun fill(name: String): Drawable {
@@ -41,7 +41,7 @@ object TvPreviewCardTiles {
     fun vivid(name: String): Drawable {
         val pair = VIVID[Math.floorMod(name.fold(5381) { hash, char -> hash * 33 + char.code }, VIVID.size)]
         val gradient = diagonal(pair[0], pair[1])
-        val lightRadius = 150f.pt
+        val lightRadius = 300f.pt
         val light = ContinuousCornerDrawable(corner, shader = { box ->
             RadialGradient(box.left + box.width() * 0.15f, box.top, lightRadius,
                 Color.argb(56, 255, 255, 255), Color.TRANSPARENT, Shader.TileMode.CLAMP)

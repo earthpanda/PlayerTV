@@ -11,7 +11,7 @@ import com.ai.playtv.ui.test.tvplayback.TvPlaybackViewModel
 
 /**
  * The three library cards of the GenTV desktop row, in order (docs/feature/gentv-desktop-display.md):
- * the latest unfinished video, the latest watched live channel and the latest used source. Each is
+ * the latest unfinished video, the latest watched live channel and the latest imported source. Each is
  * looked up again when chosen, so the desktop actions carry no source or item ids.
  */
 class HomeContentLibrary(private val history: SourceHistoryStore, private val progress: PlaybackProgressStore) {
@@ -38,7 +38,7 @@ class HomeContentLibrary(private val history: SourceHistoryStore, private val pr
                 video = Watched(entry, item, record)
             }
         }
-        return Cards(video, channel, entries.maxByOrNull { it.lastUsedAtMs })
+        return Cards(video, channel, latestImportedSource(entries))
     }
 
     private companion object {
@@ -47,3 +47,8 @@ class HomeContentLibrary(private val history: SourceHistoryStore, private val pr
         const val MAX_RATIO = 0.90
     }
 }
+
+/** Old entries have no import time; show the most recently used one until an import is recorded. */
+internal fun latestImportedSource(entries: List<SourceHistoryEntry>): SourceHistoryEntry? =
+    entries.filter { it.importedAtMs != null }.maxByOrNull { it.importedAtMs!! }
+        ?: entries.maxByOrNull { it.lastUsedAtMs }

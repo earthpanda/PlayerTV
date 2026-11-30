@@ -1,6 +1,6 @@
-# AGENTS.md — PlayTV AI 工作入口
+# AGENTS.md — Tivplay AI 工作入口
 
-PlayTV 的后续开发以独立的 `earthpanda/PlayerTV` 仓库为准，本目录是项目根目录。
+Tivplay 的后续开发以独立的 `earthpanda/Tivplay` 仓库为准，本目录是项目根目录。
 
 ## 受限第三方信息禁入
 

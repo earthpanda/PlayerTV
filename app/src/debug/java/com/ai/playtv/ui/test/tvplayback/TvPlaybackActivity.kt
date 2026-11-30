@@ -302,10 +302,10 @@ class TvPlaybackActivity : BaseMviActivity<ActivityTvPlaybackBinding, TvPlayback
         binding.subtitle.text = text.orEmpty()
         binding.subtitle.visibility = if (text.isNullOrBlank() || state.hideVideo) View.GONE else View.VISIBLE
         val size = when (state.preferences.subtitleSize) {
-            SubtitleSize.SMALL -> 16
-            SubtitleSize.STANDARD -> 21
-            SubtitleSize.LARGE -> 27
-            SubtitleSize.EXTRA -> 34
+            SubtitleSize.SMALL -> 32
+            SubtitleSize.STANDARD -> 42
+            SubtitleSize.LARGE -> 54
+            SubtitleSize.EXTRA -> 68
         }
         binding.subtitle.setTextSize(TypedValue.COMPLEX_UNIT_PX, size.pt.toFloat())
         placePicture()
@@ -330,8 +330,8 @@ class TvPlaybackActivity : BaseMviActivity<ActivityTvPlaybackBinding, TvPlayback
     /** Subtitles sit above the progress bar while the controls show, at the bottom otherwise. */
     private fun placeSubtitle() {
         val controls = binding.bottomControls
-        // The bar's top 80pt is its fade-in gradient; sit just above the status chip below it.
-        val lift = if (controls.visibility == View.VISIBLE) (controls.height - 112.pt).coerceAtLeast(0) else 0
+        // Leave the fade-in gradient and the status chip clear above the controls.
+        val lift = if (controls.visibility == View.VISIBLE) (controls.height - 224.pt).coerceAtLeast(0) else 0
         binding.subtitle.animate().translationY(-lift.toFloat()).setDuration(180L).start()
     }
 

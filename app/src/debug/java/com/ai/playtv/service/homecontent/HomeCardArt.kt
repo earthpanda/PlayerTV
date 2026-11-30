@@ -16,9 +16,6 @@ import android.graphics.Shader
 import androidx.core.content.ContextCompat
 import com.ai.playtv.R
 import com.ai.playtv.ui.test.TvPreviewCardTiles
-import com.ai.playtv.ui.test.sourceentry.CoverArtKit
-import com.ai.playtv.ui.test.sourceentry.MediaTitle
-import java.util.Locale
 import java.io.File
 
 /**
@@ -51,34 +48,6 @@ internal object HomeCardArt {
     fun cover(file: File): Bitmap? {
         val source = BitmapFactory.decodeFile(file.path) ?: return null
         return fill(source).also { if (it !== source) source.recycle() }
-    }
-
-    /**
-     * The home title card's look without the title, for a video with no cached frame: the same palette,
-     * lighting and ghost initial as [TitleCoverArt], and the shelf [kicker] at the top left.
-     */
-    fun untitled(name: String, kicker: String): Bitmap {
-        val title = MediaTitle.parse(name)
-        val palette = CoverArtKit.palette(CoverArtKit.djb2(title.title))
-        val bitmap = Bitmap.createBitmap(WIDTH, HEIGHT, Bitmap.Config.ARGB_8888)
-        val canvas = Canvas(bitmap)
-        val w = WIDTH.toFloat()
-        val h = HEIGHT.toFloat()
-        val u = h / 100f
-        val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
-        CoverArtKit.light(canvas, paint, w, h, palette)
-        CoverArtKit.ghost(canvas, paint, w, h, title.title.take(1).uppercase(Locale.ROOT))
-        CoverArtKit.finish(canvas, paint, w, h)
-        val pad = u * 9f
-        paint.color = palette.accent
-        val rule = RectF(pad, pad + u * 1.6f, pad + u * 7f, pad + u * 3.2f)
-        canvas.drawRoundRect(rule, rule.height() / 2, rule.height() / 2, paint)
-        paint.typeface = CoverArtKit.bold
-        paint.textSize = u * 7f
-        paint.letterSpacing = if (CoverArtKit.isCjk(kicker)) 0.30f else 0.24f
-        paint.color = Color.argb(210, 255, 255, 255)
-        canvas.drawText(kicker, rule.right + u * 3.4f, pad + u * 4.9f, paint)
-        return bitmap
     }
 
     /** The home source card: the name-seeded vivid tile with the disk icon in the middle. */

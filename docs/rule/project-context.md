@@ -1,4 +1,4 @@
-# PlayTV 项目基线与准则维护
+# Tivplay 项目基线与准则维护
 
 本文件记录本项目采用的方案、适用边界和待确认事项。日常开发从 [AGENTS](../../AGENTS.md) 进入；具体规则均在本项目 docs/rule 中维护，不需要读取生成原型或其他应用工程。
 
@@ -6,7 +6,7 @@
 
 | 事项 | 本项目选择与核对入口 |
 |---|---|
-| 项目身份 | 工程 PlayTV；applicationId `com.ai.playtv`；app namespace `com.ai.playtv` |
+| 项目身份 | 工程及应用显示名 Tivplay；applicationId `com.ai.playtv`；app namespace `com.ai.playtv` |
 | 技术栈 | Kotlin、XML/ViewBinding、自定义 MVI、AndroidX 列表；见 [项目约定](project-conventions.md) |
 | 网络与图片默认方案 | 请求链路见 [网络请求](network-request-rules.md)，图片绑定见 [图片加载](image-loading-rules.md)，类的目录查数据契约；选型与真实交付状态查依赖/组件目录，不能把规则当作已接入 |
 | 模块 | app/base/model/support；职责及允许依赖方向见 [数据契约](data-contract-rules.md)，已声明的边以四模块 Gradle 为准 |

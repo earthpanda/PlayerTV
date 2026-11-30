@@ -7,4 +7,6 @@ data class SourceHistoryEntry(
     val lastUsedAtMs: Long,
     val items: List<ImportedSource>,
     val partial: Boolean,
+    /** Last explicit import; null for entries saved before import times were recorded. */
+    val importedAtMs: Long? = null,
 )

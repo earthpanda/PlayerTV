@@ -24,8 +24,8 @@ android {
         applicationId = "com.ai.playtv"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 2
+        versionName = "0.1.1"
         buildConfigField("boolean", "TEST_MODE", providers.systemProperty("Test")
             .map { it.equals("true", ignoreCase = true) }.orElse(false).get().toString())
         // Only set for an explicitly selected SDK candidate that handles this sample.
@@ -84,7 +84,7 @@ dependencies {
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.kotlinx.coroutines.core)
     implementation(libs.material)
-    // QR code for the debug "Add source" page (phone hand-off); not shipped in release.
-    debugImplementation(libs.zxing.core)
+    // Both variants include the source-entry page and its phone hand-off QR code.
+    implementation(libs.zxing.core)
     testImplementation(libs.junit)
 }

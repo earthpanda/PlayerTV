@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#000000">
-  <title>PlayTV · 发送来源到电视</title>
+  <title>Tivplay · 发送来源到电视</title>
   <style>
     :root { color-scheme: dark; font-family: -apple-system, system-ui, sans-serif; color: #fff; background: #000; }
     * { box-sizing: border-box; }
@@ -62,7 +62,7 @@
       document.documentElement.lang = "en";
       document.querySelectorAll("[data-i18n]").forEach(function (node) { node.textContent = text[node.getAttribute("data-i18n")]; });
       document.querySelectorAll("[data-i18n-placeholder]").forEach(function (node) { node.placeholder = text[node.getAttribute("data-i18n-placeholder")]; });
-      document.title = "PlayTV · " + text.title;
+      document.title = "Tivplay · " + text.title;
     }
     var form = document.getElementById("form"), send = document.getElementById("send"), status = document.getElementById("status");
     function show(message, kind) { status.textContent = message; status.className = "status " + (kind || ""); }

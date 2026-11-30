@@ -15,6 +15,7 @@ import com.ai.playtv.model.storage.artwork.ArtworkSlot
 import com.ai.playtv.ui.test.sourceentry.LiveChannelArt
 import com.ai.playtv.ui.test.sourceentry.MediaTitle
 import com.ai.playtv.ui.test.sourceentry.SourceCardLabel
+import com.ai.playtv.ui.test.sourceentry.TitleCoverArt
 import java.io.File
 import java.net.URI
 import java.security.MessageDigest
@@ -158,14 +159,14 @@ class LibraryHomeContent(private val context: Context, private val library: Home
         else item.put("image", Uri.parse("content://$authority/card/${shortcut.id}/$ART_VERSION").also(images::add).toString())
     }
 
-    // The host shows titles under the cover, so the desktop covers carry none (no generated title card).
+    // The host shows titles under the cover, so the desktop covers carry no labels.
     private fun render(card: Card): Bitmap = when (val art = card.art) {
-        is Art.Video -> art.cover?.let(HomeCardArt::cover) ?: HomeCardArt.untitled(art.name, context.getString(when (art.category) {
+        is Art.Video -> art.cover?.let(HomeCardArt::cover) ?: TitleCoverArt.render(art.name, context.getString(when (art.category) {
             LibraryCategory.MOVIE -> R.string.s_cover_kicker_movie
             LibraryCategory.SERIES -> R.string.s_cover_kicker_series
             else -> R.string.s_cover_kicker_other
-        }))
-        is Art.Channel -> LiveChannelArt.render(art.name, HomeCardArt.WIDTH, HomeCardArt.HEIGHT)
+        }), HomeCardArt.WIDTH, HomeCardArt.HEIGHT, includeLabels = false)
+        is Art.Channel -> LiveChannelArt.render(art.name, HomeCardArt.WIDTH, HomeCardArt.HEIGHT, includeLabels = false)
         is Art.Source -> HomeCardArt.source(context, art.title)
     }
 
@@ -217,7 +218,7 @@ class LibraryHomeContent(private val context: Context, private val library: Home
         /** The host gives each image about two seconds. */
         const val IMAGE_BUDGET_MS = 1_200L
         /** Bumped when a card's drawing changes, so the host sees a new path. */
-        const val ART_VERSION = "v2"
+        const val ART_VERSION = "v3"
         val SHORTCUTS = setOf(HomeContentActions.SHARE_CODE, HomeContentActions.HISTORY, HomeContentActions.SEARCH)
         val LIBRARY_SLOTS = listOf(HomeContentActions.CONTINUE_WATCHING, HomeContentActions.RECENT_CHANNEL,
             HomeContentActions.RECENT_SOURCE)

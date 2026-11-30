@@ -2,9 +2,9 @@
 <!-- Text field: graphite fill, rounded; becomes a white sheet while focused. -->
 <selector xmlns:android="http://schemas.android.com/apk/res/android">
     <item android:state_focused="true">
-        <shape><solid android:color="@color/tv_preview_focus" /><corners android:radius="8pt" /></shape>
+        <shape><solid android:color="@color/tv_preview_focus" /><corners android:radius="16pt" /></shape>
     </item>
     <item>
-        <shape><solid android:color="#29FFFFFF" /><corners android:radius="8pt" /></shape>
+        <shape><solid android:color="#29FFFFFF" /><corners android:radius="16pt" /></shape>
     </item>
 </selector>

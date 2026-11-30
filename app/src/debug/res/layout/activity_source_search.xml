@@ -8,74 +8,74 @@
     <androidx.constraintlayout.widget.ConstraintLayout android:id="@+id/search_panel"
         android:layout_width="0dp" android:layout_height="0dp" android:layout_margin="24pt"
         android:background="@drawable/tv_preview_soft_panel_background"
-        android:paddingStart="20pt" android:paddingEnd="20pt" android:clipChildren="false" android:clipToPadding="false"
+        android:paddingStart="40pt" android:paddingEnd="40pt" android:clipChildren="false" android:clipToPadding="false"
         app:layout_constraintWidth_percent="0.33" app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toTopOf="parent" app:layout_constraintBottom_toBottomOf="parent">
-        <View android:id="@+id/search_field" android:layout_width="0dp" android:layout_height="34pt"
-            android:layout_marginTop="22pt" android:background="@drawable/tv_preview_field_background"
+        <View android:id="@+id/search_field" android:layout_width="0dp" android:layout_height="68pt"
+            android:layout_marginTop="44pt" android:background="@drawable/tv_preview_field_background"
             app:layout_constraintStart_toStartOf="parent" app:layout_constraintEnd_toEndOf="parent"
             app:layout_constraintTop_toTopOf="parent" />
-        <ImageView android:id="@+id/search_icon" android:layout_width="14pt" android:layout_height="14pt"
-            android:layout_marginStart="11pt" android:importantForAccessibility="no"
+        <ImageView android:id="@+id/search_icon" android:layout_width="28pt" android:layout_height="28pt"
+            android:layout_marginStart="22pt" android:importantForAccessibility="no"
             android:src="@drawable/icon_nav_search_foc" android:tint="#9EFFFFFF"
             app:layout_constraintStart_toStartOf="@id/search_field"
             app:layout_constraintTop_toTopOf="@id/search_field" app:layout_constraintBottom_toBottomOf="@id/search_field" />
         <TextView android:id="@+id/search_input" android:layout_width="0dp" android:layout_height="0dp"
-            android:layout_marginStart="9pt" android:layout_marginEnd="11pt"
+            android:layout_marginStart="18pt" android:layout_marginEnd="22pt"
             android:gravity="center_vertical" android:singleLine="true" android:ellipsize="start"
             android:hint="@string/s_search_hint" android:textColor="@color/tv_preview_text_primary"
             android:textColorHint="@color/tv_preview_text_tertiary" android:fontFamily="sans-serif-medium"
-            android:textSize="15pt" app:layout_constraintStart_toEndOf="@id/search_icon"
+            android:textSize="30pt" app:layout_constraintStart_toEndOf="@id/search_icon"
             app:layout_constraintEnd_toEndOf="@id/search_field"
             app:layout_constraintTop_toTopOf="@id/search_field" app:layout_constraintBottom_toBottomOf="@id/search_field" />
         <GridLayout android:id="@+id/keyboard" android:layout_width="0dp" android:layout_height="0dp"
-            android:layout_marginTop="16pt" android:columnCount="6" android:rowCount="6"
+            android:layout_marginTop="32pt" android:columnCount="6" android:rowCount="6"
             android:clipChildren="false" android:clipToPadding="false"
             app:layout_constraintStart_toStartOf="parent" app:layout_constraintEnd_toEndOf="parent"
             app:layout_constraintTop_toBottomOf="@id/search_field" app:layout_constraintDimensionRatio="H,1:1" />
-        <FrameLayout android:id="@+id/clear" android:layout_width="0dp" android:layout_height="30pt"
-            android:layout_marginTop="14pt" android:layout_marginEnd="4pt" android:focusable="true" android:clickable="true"
+        <FrameLayout android:id="@+id/clear" android:layout_width="0dp" android:layout_height="60pt"
+            android:layout_marginTop="28pt" android:layout_marginEnd="8pt" android:focusable="true" android:clickable="true"
             android:background="@drawable/source_home_action_background" android:contentDescription="@string/s_search_clear"
             app:layout_constraintStart_toStartOf="@id/keyboard" app:layout_constraintEnd_toStartOf="@id/delete"
             app:layout_constraintTop_toBottomOf="@id/keyboard">
-            <ImageView android:layout_width="15pt" android:layout_height="15pt" android:layout_gravity="center"
+            <ImageView android:layout_width="30pt" android:layout_height="30pt" android:layout_gravity="center"
                 android:duplicateParentState="true" android:importantForAccessibility="no"
                 android:src="@drawable/icon_btn_clean_foc" android:tint="@color/tv_preview_focus_icon" />
         </FrameLayout>
-        <FrameLayout android:id="@+id/delete" android:layout_width="0dp" android:layout_height="30pt"
-            android:layout_marginStart="4pt" android:focusable="true" android:clickable="true"
+        <FrameLayout android:id="@+id/delete" android:layout_width="0dp" android:layout_height="60pt"
+            android:layout_marginStart="8pt" android:focusable="true" android:clickable="true"
             android:background="@drawable/source_home_action_background" android:contentDescription="@string/s_search_delete"
             app:layout_constraintStart_toEndOf="@id/clear" app:layout_constraintEnd_toEndOf="@id/keyboard"
             app:layout_constraintTop_toTopOf="@id/clear">
-            <ImageView android:layout_width="15pt" android:layout_height="15pt" android:layout_gravity="center"
+            <ImageView android:layout_width="30pt" android:layout_height="30pt" android:layout_gravity="center"
                 android:duplicateParentState="true" android:importantForAccessibility="no"
                 android:src="@drawable/icon_btn_delete_foc" android:tint="@color/tv_preview_focus_icon" />
         </FrameLayout>
-        <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_marginTop="14pt"
+        <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_marginTop="28pt"
             android:text="@string/s_search_tips" android:fontFamily="sans-serif-medium"
-            android:textColor="@color/tv_preview_text_secondary" android:textSize="11pt"
+            android:textColor="@color/tv_preview_text_secondary" android:textSize="22pt"
             app:layout_constraintStart_toStartOf="@id/keyboard" app:layout_constraintEnd_toEndOf="@id/keyboard"
             app:layout_constraintTop_toBottomOf="@id/clear" />
     </androidx.constraintlayout.widget.ConstraintLayout>
 
     <!-- Results: reference section header (30/semibold) over a poster grid. -->
     <LinearLayout android:layout_width="0dp" android:layout_height="0dp" android:orientation="vertical"
-        android:paddingStart="16pt" android:paddingEnd="40pt" android:paddingTop="40pt" android:clipChildren="false"
+        android:paddingStart="24pt" android:paddingEnd="48pt" android:paddingTop="48pt" android:clipChildren="false"
         app:layout_constraintStart_toEndOf="@id/search_panel" app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintTop_toTopOf="parent" app:layout_constraintBottom_toBottomOf="parent">
         <TextView android:id="@+id/result_title" android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:textColor="@color/tv_preview_text_primary" android:fontFamily="sans-serif-medium" android:textSize="15pt" />
+            android:textColor="@color/tv_preview_text_primary" android:fontFamily="sans-serif-medium" android:textSize="30pt" />
         <TextView android:id="@+id/partial" android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:layout_marginTop="5pt" android:text="@string/s_search_partial" android:fontFamily="sans-serif-medium"
-            android:textColor="@color/tv_preview_text_secondary" android:textSize="9pt" />
+            android:layout_marginTop="10pt" android:text="@string/s_search_partial" android:fontFamily="sans-serif-medium"
+            android:textColor="@color/tv_preview_text_secondary" android:textSize="18pt" />
         <FrameLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"
-            android:clipChildren="false">
+            android:layout_marginTop="16pt" android:clipChildren="true">
             <androidx.leanback.widget.VerticalGridView android:id="@+id/results" android:layout_width="match_parent"
                 android:layout_height="match_parent" android:clipChildren="false" android:clipToPadding="false"
-                android:paddingTop="16pt" android:paddingBottom="45pt" />
+                android:paddingTop="24pt" android:paddingBottom="60pt" />
             <TextView android:id="@+id/message" android:layout_width="match_parent" android:layout_height="match_parent"
                 android:gravity="center" android:fontFamily="sans-serif-medium"
-                android:textColor="@color/tv_preview_text_secondary" android:textSize="12pt" />
+                android:textColor="@color/tv_preview_text_secondary" android:textSize="24pt" />
         </FrameLayout>
     </LinearLayout>
 </androidx.constraintlayout.widget.ConstraintLayout>

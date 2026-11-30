@@ -15,7 +15,7 @@ val packageRequested = gradle.startParameter.taskNames.any {
     it.substringAfterLast(':').matches(Regex("(?i)(assemble|bundle|install|package)(debug|release)?|build"))
 }
 if (packageRequested && !playbackSdkBuildVersion.isPresent) {
-    throw GradleException("Use .\\build-playtv.ps1 to select the PlaybackSDK and build PlayTV.")
+    throw GradleException("Use .\\build-playtv.ps1 to select the PlaybackSDK and build Tivplay.")
 }
 subprojects {
     configurations.configureEach {

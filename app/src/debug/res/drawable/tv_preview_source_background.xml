@@ -2,18 +2,18 @@
 <!-- Channel row on the graphite panel: one step lighter rows; focused white platter. -->
 <selector xmlns:android="http://schemas.android.com/apk/res/android">
     <item android:state_focused="true">
-        <shape><solid android:color="@color/tv_preview_focus" /><corners android:radius="8pt" /></shape>
+        <shape><solid android:color="@color/tv_preview_focus" /><corners android:radius="16pt" /></shape>
     </item>
     <item android:state_enabled="false">
-        <shape><solid android:color="#141416" /><corners android:radius="8pt" /></shape>
+        <shape><solid android:color="#141416" /><corners android:radius="16pt" /></shape>
     </item>
     <item android:state_activated="true">
-        <shape><solid android:color="@color/tv_preview_selected" /><corners android:radius="8pt" /></shape>
+        <shape><solid android:color="@color/tv_preview_selected" /><corners android:radius="16pt" /></shape>
     </item>
     <item android:state_selected="true">
-        <shape><solid android:color="#333336" /><corners android:radius="8pt" /></shape>
+        <shape><solid android:color="#333336" /><corners android:radius="16pt" /></shape>
     </item>
     <item>
-        <shape><solid android:color="@color/tv_preview_surface_raised" /><corners android:radius="8pt" /></shape>
+        <shape><solid android:color="@color/tv_preview_surface_raised" /><corners android:radius="16pt" /></shape>
     </item>
 </selector>
