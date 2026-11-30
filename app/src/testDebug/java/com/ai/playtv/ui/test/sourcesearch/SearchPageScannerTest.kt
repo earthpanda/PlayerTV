@@ -1,4 +1,4 @@
-package com.ai.playtv.ui.test.sourcesearch
+package com.ai.playtv.ui.sourcesearch
 
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*

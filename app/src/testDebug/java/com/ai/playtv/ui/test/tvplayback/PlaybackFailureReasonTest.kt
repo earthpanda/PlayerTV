@@ -1,4 +1,4 @@
-package com.ai.playtv.ui.test.tvplayback
+package com.ai.playtv.ui.tvplayback
 
 import com.ai.playback.PlaybackErrorCode
 import com.ai.playback.PlaybackFailure

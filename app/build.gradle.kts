@@ -33,12 +33,6 @@ android {
             .map { it.equals("true", ignoreCase = true) }.orElse(false).get().toString())
     }
     buildFeatures { viewBinding = true; buildConfig = true }
-    // The current player screens are shared with debug until they become the main source set.
-    sourceSets["release"].apply {
-        java.srcDir("src/debug/java")
-        res.srcDir("src/debug/res")
-        manifest.srcFile("src/debug/AndroidManifest.xml")
-    }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17

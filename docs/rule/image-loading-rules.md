@@ -2,6 +2,8 @@
 
 本文件维护运行时图片从来源到目标 View 的统一行为。类的唯一目录与命名见 [数据契约](data-contract-rules.md)，默认库与实际启用状态见 [依赖目录](build-dependency-catalog.md)。启用 image 时提供 `ImageLoader`/`ImageLoadOptions`；实际 API 和支持范围必须查 [组件目录](ui-component-catalog.md)、能力说明与源码。设计资产提供方式只在 [项目约定](project-conventions.md) 维护。
 
+2026-11-30 用户指定：后续运行时图片加载统一使用 Glide，并通过本项目 `ImageLoader` 入口绑定；本地程序生成的二维码、绘图及桌面图像合成不属于图片加载请求。当前入口支持远程地址、本地文件、Bitmap 和字节数组；各调用必须按来源选择缓存和生命周期。
+
 ## 调用与边界
 
 ```text

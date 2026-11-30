@@ -38,6 +38,7 @@
 - `androidx-lifecycle-viewmodel-ktx`: `androidx.lifecycle:lifecycle-viewmodel-ktx:2.8.6`
 - `androidx-recyclerview`: `androidx.recyclerview:recyclerview:1.4.0`
 - `androidx-leanback`: `androidx.leanback:leanback:1.2.0`，app 使用，供电视遥控器列表及技术样例使用；依赖解析、构建和设备回归以功能记录为准。
+- `glide`: `com.github.bumptech.glide:glide:4.16.0`，support implementation；用户要求后续图片统一使用，封面绑定经 `ImageLoader`，不使用 kapt 或生成 API。私有媒体服务器图片关闭 Glide 磁盘和内存缓存，页面内临时字节缓存随页面释放；运行验证见功能记录。
 - `zxing-core`: `com.google.zxing:core:3.5.4`（Apache-2.0），app 以 debugImplementation 引入，仅用于 debug"添加来源"页生成局域网地址二维码；release 不包含。用户 2026-11-27 要求手机扫码添加来源，依据见 [片库与添加来源](../feature/source-library.md)。
 - `kotlinx-coroutines-android`: `org.jetbrains.kotlinx:kotlinx-coroutines-android:1.7.3`
 - `kotlinx-coroutines-core`: `org.jetbrains.kotlinx:kotlinx-coroutines-core:1.7.3`
@@ -50,7 +51,7 @@
 ## 公共基础与能力状态
 
 - `network`：已接入模板源码及 OkHttp 4.12.0、Retrofit/converter-gson 2.9.0、Gson 2.10.1；debug 地址解析调用。
-
+- `image`：已接入 Glide 与本项目统一图片入口；构建及设备行为以功能记录为准。
 
 
 

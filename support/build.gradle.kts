@@ -24,5 +24,6 @@ dependencies {
     api(libs.retrofit)
     api(libs.gson)
     implementation(libs.converter.gson)
+    implementation(libs.glide)
     implementation(libs.kotlinx.coroutines.core)
 }

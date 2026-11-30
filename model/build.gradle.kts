@@ -14,8 +14,6 @@ android {
         consumerProguardFiles("consumer-rules.pro")
         testInstrumentationRunner = "android.test.InstrumentationTestRunner"
     }
-    // Match the app's shared player source set for the release variant.
-    sourceSets["release"].java.srcDir("src/debug/java")
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17

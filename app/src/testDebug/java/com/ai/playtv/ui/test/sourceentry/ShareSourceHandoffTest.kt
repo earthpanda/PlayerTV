@@ -1,4 +1,4 @@
-package com.ai.playtv.ui.test.sourceentry
+package com.ai.playtv.ui.sourceentry
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull

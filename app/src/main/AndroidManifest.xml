@@ -1,23 +1,33 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.INTERNET" />
-    <!-- TV devices need not have a touchscreen. The launcher below is only
-         a technical preview; TV artwork and the actual UI are pending. -->
+    <!-- TV devices need not have a touchscreen. -->
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
     <uses-feature android:name="android.software.leanback" android:required="false" />
     <queries>
         <package android:name="com.gentv.tv" />
     </queries>
     <application
-        android:name=".AppApplication"
+        android:name=".SourcePreviewApplication"
         android:allowBackup="false"
         android:icon="@drawable/playtv_app_icon"
         android:roundIcon="@drawable/playtv_app_icon"
         android:label="@string/s_app_name"
         android:supportsRtl="true"
-        android:theme="@style/Theme.Template">
-        <!-- Technical preview only; replace the launcher when implementing the first real feature. -->
-        <activity android:name=".ui.test.sample.SampleActivity" android:exported="true">
+        android:theme="@style/Theme.Template"
+        android:networkSecurityConfig="@xml/tv_preview_network_security">
+        <activity android:name=".ui.tvplayback.TvPlaybackActivity" android:exported="false" android:screenOrientation="landscape" />
+        <activity android:name=".ui.sourcesearch.SourceSearchActivity" android:exported="false" android:screenOrientation="landscape" />
+        <activity android:name=".ui.embybrowse.EmbyBrowseActivity" android:exported="false" android:screenOrientation="landscape" />
+        <activity android:name=".ui.sourcebrowse.SourceBrowseActivity" android:exported="false" android:screenOrientation="landscape" />
+        <activity android:name=".ui.sourceentry.ShareSourceImportActivity" android:exported="false"
+            android:excludeFromRecents="true" android:theme="@android:style/Theme.NoDisplay" />
+        <activity android:name=".ui.sourceentry.SourceEntryActivity" android:exported="false" android:screenOrientation="landscape" />
+        <!-- Keep installed TV shortcuts and the desktop host's existing explicit component names working. -->
+        <activity-alias android:name=".ui.test.sourceentry.ShareSourceImportActivity" android:exported="true"
+            android:targetActivity=".ui.sourceentry.ShareSourceImportActivity" />
+        <activity-alias android:name=".ui.test.sourceentry.SourceEntryActivity" android:exported="true"
+            android:targetActivity=".ui.sourceentry.SourceEntryActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -26,7 +36,10 @@
             <meta-data android:name="com.gentv.tv.home.PROTOCOL_MAJOR" android:value="1" />
             <meta-data android:name="com.gentv.tv.home.CONTENT_SERVICE"
                 android:value="com.ai.playtv.service.homecontent.HomeContentService" />
-        </activity>
+        </activity-alias>
+        <provider android:name=".service.homecontent.HomeContentImageProvider"
+            android:authorities="${applicationId}.homecontent" android:exported="false"
+            android:grantUriPermissions="true" />
         <service android:name=".service.homecontent.HomeContentService" android:exported="true">
             <intent-filter>
                 <action android:name="com.gentv.tv.home.BIND_CONTENT" />

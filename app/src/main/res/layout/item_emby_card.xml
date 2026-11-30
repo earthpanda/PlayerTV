@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Emby poster (2:3) or episode (16:9) card; width and ratio are set by the adapter. The name-seeded
+     tile shows until the server's image arrives. Focus scales the frame like the library cards. -->
+<androidx.constraintlayout.widget.ConstraintLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="112pt" android:layout_height="wrap_content"
+    android:layout_marginBottom="14pt" android:clipChildren="false" android:clipToPadding="false"
+    android:clickable="true" android:focusable="true">
+    <FrameLayout android:id="@+id/card_frame" android:layout_width="0dp" android:layout_height="0dp"
+        android:background="@drawable/tv_preview_card_background"
+        android:foreground="@drawable/tv_preview_card_focus_ring" android:duplicateParentState="true"
+        app:layout_constraintDimensionRatio="H,2:3"
+        app:layout_constraintStart_toStartOf="parent" app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintTop_toTopOf="parent">
+        <TextView android:id="@+id/card_fallback" android:layout_width="match_parent" android:layout_height="match_parent"
+            android:gravity="center" android:padding="8pt" android:maxLines="3" android:ellipsize="end"
+            android:fontFamily="sans-serif-medium" android:textColor="@color/tv_preview_text_body" android:textSize="10pt"
+            android:importantForAccessibility="no" />
+        <ImageView android:id="@+id/card_image" android:layout_width="match_parent" android:layout_height="match_parent"
+            android:scaleType="centerCrop" android:importantForAccessibility="no" />
+        <com.ai.playtv.view.progress.CustomPlaybackPositionView android:id="@+id/card_progress"
+            android:layout_width="match_parent" android:layout_height="4pt" android:layout_gravity="bottom"
+            android:layout_marginStart="7pt" android:layout_marginEnd="7pt" android:layout_marginBottom="7pt" />
+    </FrameLayout>
+    <TextView android:id="@+id/card_title" android:layout_width="0dp" android:layout_height="wrap_content"
+        android:layout_marginTop="6pt" android:duplicateParentState="true" android:singleLine="true"
+        android:ellipsize="end" android:fontFamily="sans-serif-medium"
+        android:textColor="@color/tv_preview_card_title" android:textSize="10.5pt"
+        app:layout_constraintStart_toStartOf="parent" app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintTop_toBottomOf="@id/card_frame" />
+    <TextView android:id="@+id/card_subtitle" android:layout_width="0dp" android:layout_height="wrap_content"
+        android:layout_marginTop="2pt" android:singleLine="true" android:fontFamily="sans-serif-medium"
+        android:textColor="@color/tv_preview_text_secondary" android:textSize="9pt"
+        app:layout_constraintStart_toStartOf="parent" app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintTop_toBottomOf="@id/card_title" app:layout_constraintBottom_toBottomOf="parent" />
+</androidx.constraintlayout.widget.ConstraintLayout>

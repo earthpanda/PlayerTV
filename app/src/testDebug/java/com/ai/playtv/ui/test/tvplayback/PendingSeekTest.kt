@@ -1,4 +1,4 @@
-package com.ai.playtv.ui.test.tvplayback
+package com.ai.playtv.ui.tvplayback
 
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue

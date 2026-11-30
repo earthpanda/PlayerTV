@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Library source card (fixed width for the horizontal "by source" row), in the reference category-tile
+     style: every source gets the same tile, a name-seeded vivid gradient with the disk icon centred;
+     title and details below. Focus scales the tile 1.05 and brightens its border. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="400pt" android:layout_height="wrap_content"
+    android:layout_marginEnd="30pt"
+    android:clipChildren="false" android:clipToPadding="false"
+    android:orientation="vertical" android:baselineAligned="false" android:clickable="true" android:focusable="true">
+    <FrameLayout android:id="@+id/history_tile" android:layout_width="match_parent" android:layout_height="224.51613pt"
+        android:background="@drawable/tv_preview_card_background"
+        android:foreground="@drawable/tv_preview_card_focus_ring" android:duplicateParentState="true"
+        android:importantForAccessibility="no">
+        <ImageView android:id="@+id/history_icon" android:layout_width="104pt" android:layout_height="104pt"
+            android:layout_gravity="center" android:scaleType="fitCenter" android:src="@drawable/icon_source_disk"
+            android:importantForAccessibility="no" />
+    </FrameLayout>
+    <TextView android:id="@+id/history_name" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:layout_marginTop="12pt" android:duplicateParentState="true" android:singleLine="true"
+        android:ellipsize="end" android:fontFamily="sans-serif-medium"
+        android:textColor="@color/tv_preview_card_title" android:textSize="22pt" />
+    <TextView android:id="@+id/history_time" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:layout_marginTop="4pt" android:singleLine="true" android:fontFamily="sans-serif-medium"
+        android:textColor="@color/tv_preview_text_secondary" android:textSize="18pt" />
+</LinearLayout>

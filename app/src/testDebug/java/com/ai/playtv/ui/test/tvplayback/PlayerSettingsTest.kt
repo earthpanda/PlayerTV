@@ -1,4 +1,4 @@
-package com.ai.playtv.ui.test.tvplayback
+package com.ai.playtv.ui.tvplayback
 
 import com.ai.playtv.model.bean.domain.player.EndAction
 import com.ai.playtv.model.bean.domain.player.PictureMode
