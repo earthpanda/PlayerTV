@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="s_app_name">"PlayTV"</string>
+    <string name="s_app_name">"Tivplay"</string>
     <string name="s_sample_title">Template sample</string>
     <string name="s_sample_description">Local sample data: 3 pages, 10 items per page.</string>
     <string name="s_sample_refresh">Refresh</string>

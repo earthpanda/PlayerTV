@@ -100,7 +100,7 @@ class HomeContentService : Service() {
             summary(chinese, JSONArray().apply {
                 component?.let {
                     put(JSONObject().put("id", "open-playtv")
-                        .put("title", if (chinese) "打开 PlayTV" else "Open PlayTV")
+                        .put("title", if (chinese) "打开 Tivplay" else "Open Tivplay")
                         .put("activity", it.flattenToShortString()))
                 }
             })

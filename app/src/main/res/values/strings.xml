@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="s_app_name">"PlayTV"</string>
+    <string name="s_app_name">"Tivplay"</string>
     <string name="s_sample_title">模板示例</string>
     <string name="s_sample_description">本地示例数据：3 页，每页 10 项。</string>
     <string name="s_sample_refresh">刷新</string>
