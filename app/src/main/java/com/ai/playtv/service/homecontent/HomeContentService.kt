@@ -46,6 +46,8 @@ data class HomeContentRequest(
      */
     val itemIcon: Boolean,
     val shortcuts: List<HomeShortcut>,
+    /** The app's own name, the title of the public snapshot (no host or partner names on the desktop). */
+    val appName: String,
 )
 
 /**
@@ -89,25 +91,26 @@ class HomeContentService : Service() {
         val launch = packageManager.getLeanbackLaunchIntentForPackage(packageName)
             ?: packageManager.getLaunchIntentForPackage(packageName)
         val component = launch?.component
+        val appName = applicationInfo.loadLabel(packageManager).toString()
         val snapshot = if (component != null && component.className == HomeContentActions.SOURCE_ENTRY) {
             // Cards open the action page, which reaches the entry page even when PlayTV is already open.
             val activity = ComponentName(this, HomeContentActionActivity::class.java).flattenToShortString()
             val shortcuts = shortcuts(chinese)
             val personal = try {
                 (application as? HomeContentSource)?.snapshot(HomeContentRequest(request.sendingUid, chinese, activity,
-                    request.data.getBoolean("itemIcon", false), shortcuts))
+                    request.data.getBoolean("itemIcon", false), shortcuts, appName))
             } catch (_: RuntimeException) {
                 null // The public shortcuts stay available when the library cannot be read.
             }
-            personal ?: summary(chinese, JSONArray().apply {
+            personal ?: summary(appName, JSONArray().apply {
                 shortcuts.forEach { put(shortcutItem(it, activity)) }
             })
         } else {
             // Other build variants do not yet have the source-entry navigation.
-            summary(chinese, JSONArray().apply {
+            summary(appName, JSONArray().apply {
                 component?.let {
                     put(JSONObject().put("id", "open-playtv")
-                        .put("title", if (chinese) "打开 Tivplay" else "Open Tivplay")
+                        .put("title", if (chinese) "打开 $appName" else "Open $appName")
                         .put("activity", it.flattenToShortString()))
                 }
             })
@@ -139,10 +142,13 @@ class HomeContentService : Service() {
             .put("id", shortcut.id).put("title", shortcut.title).put("subtitle", shortcut.subtitle)
             .put("activity", activity).put("actionId", shortcut.id)
 
-        /** The public snapshot: `summary`, unchanged for hosts without optional capabilities. */
-        fun summary(chinese: Boolean, items: JSONArray): JSONObject = JSONObject()
+        /**
+         * The public snapshot: `summary`, titled with the app's name. The host shows no app label above a
+         * summary, so the title is what names the source; it carries no host or partner name.
+         */
+        fun summary(title: String, items: JSONArray): JSONObject = JSONObject()
             .put("protocolMajor", 1).put("snapshotId", "playtv-shortcuts-2")
             .put("template", "summary").put("privacy", "public").put("ttlSeconds", 300)
-            .put("title", if (chinese) "Gen 视频" else "Gen Video").put("items", items)
+            .put("title", title).put("items", items)
     }
 }
