@@ -4,6 +4,7 @@ plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
 }
+val smbTestEnabled = providers.gradleProperty("playbackSmbTest").map { it.equals("true", ignoreCase = true) }.orElse(false)
 
 // The private key and credentials are kept outside the repository.
 val explicitSigningDirectory = providers.environmentVariable("PLAYTV_SIGNING_DIR").orNull
@@ -26,6 +27,7 @@ android {
         targetSdk = 35
         versionCode = 2
         versionName = "0.1.1"
+        buildConfigField("boolean", "SMB_TEST", "false")
         buildConfigField("boolean", "TEST_MODE", providers.systemProperty("Test")
             .map { it.equals("true", ignoreCase = true) }.orElse(false).get().toString())
         // Only set for an explicitly selected SDK candidate that handles this sample.
@@ -33,6 +35,11 @@ android {
             .map { it.equals("true", ignoreCase = true) }.orElse(false).get().toString())
     }
     buildFeatures { viewBinding = true; buildConfig = true }
+    if (smbTestEnabled.get()) {
+        sourceSets["debug"].java.srcDir("src/smbTest/java")
+        sourceSets["debug"].res.srcDir("src/smbTest/res")
+        sourceSets["debug"].manifest.srcFile("src/smbTest/AndroidManifest.xml")
+    }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
@@ -49,6 +56,8 @@ android {
     buildTypes {
         debug {
             if (useProjectDebugSigning) signingConfig = signingConfigs.getByName("playtv")
+            buildConfigField("boolean", "SMB_TEST", smbTestEnabled.get().toString())
+            if (smbTestEnabled.get()) applicationIdSuffix = ".smbtest"
         }
         release {
             signingConfig = signingConfigs.getByName("playtv")

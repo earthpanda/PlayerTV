@@ -31,12 +31,12 @@ powershell -ExecutionPolicy Bypass -File .\build-playtv.ps1
 
 ## 播放 SDK
 
-
+普通 APK 使用包含 SMB2/SMB3 的 SDK；SMB 测试页面由 `-SmbTest` 单独启用，默认入口隐藏。
 
 
 [历史开发信息已移除]
 
-SDK 检查或发布失败时会报错。需要验证实验能力时选择对应实验构建模式，不能把编译失败当作回退旧产物的理由。更新后的产物需与 Tivplay 一起提交，其他人才能获取。
+SDK 检查或发布失败时会报错。如果产物记录了被隔离的其他实验改动且这些文件仍有修改，脚本核对其余 SDK 输入：一致时继续使用所选产物，不一致时报错，避免将其他实验混入；实验结束后恢复正常源码检查。也可使用 `powershell -ExecutionPolicy Bypass -File .\build-playtv.ps1 -UseExistingSdk` 直接复用已有产物并校验摘要；产物缺失或不包含 SMB 时报错。不能把 SDK 编译失败当作回退旧产物的理由。更新后的产物需与 Tivplay 一起提交，其他人才能获取。
 
 重新构建 SDK 需要 Python、Android NDK r29、两个 ABI 的开发库及 SDK 工程的本机配置。具体环境以 SDK 仓库的 README 为准；在 SDK 目录可执行以下命令准备输入：
 

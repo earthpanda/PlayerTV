@@ -112,6 +112,12 @@
                         android:focusable="true" android:gravity="center" android:paddingStart="26pt" android:paddingEnd="26pt"
                         android:text="@string/s_add_kind_emby" android:textColor="@color/source_home_tab_text"
                         android:fontFamily="sans-serif-medium" android:textSize="25pt" />
+                    <TextView android:id="@+id/kind_smb_test" android:layout_width="wrap_content" android:layout_height="52pt"
+                        android:layout_marginStart="20pt" android:visibility="gone"
+                        android:background="@drawable/source_home_tab_background" android:clickable="true"
+                        android:focusable="true" android:gravity="center" android:paddingStart="26pt" android:paddingEnd="26pt"
+                        android:text="@string/s_add_kind_smb_test" android:textColor="@color/source_home_tab_text"
+                        android:fontFamily="sans-serif-medium" android:textSize="25pt" />
                 </LinearLayout>
 
                 <LinearLayout android:id="@+id/repo_section" android:layout_width="match_parent"

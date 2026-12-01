@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:orientation="horizontal" android:background="#15171C" android:padding="12dp">
+    <LinearLayout android:layout_width="300dp" android:layout_height="match_parent"
+        android:orientation="vertical" android:paddingEnd="12dp">
+        <EditText android:id="@+id/host" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:singleLine="true" android:inputType="textUri" android:hint="@string/s_smb_host"
+            android:textColor="#FFFFFF" android:textColorHint="#AAAAAA" />
+        <EditText android:id="@+id/share" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:singleLine="true" android:inputType="text" android:hint="@string/s_smb_share"
+            android:textColor="#FFFFFF" android:textColorHint="#AAAAAA" />
+        <EditText android:id="@+id/user" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:singleLine="true" android:inputType="text" android:hint="@string/s_smb_user"
+            android:textColor="#FFFFFF" android:textColorHint="#AAAAAA" />
+        <EditText android:id="@+id/password" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:singleLine="true" android:inputType="textPassword" android:hint="@string/s_smb_password"
+            android:saveEnabled="false" android:importantForAutofill="no"
+            android:textColor="#FFFFFF" android:textColorHint="#AAAAAA" />
+        <Button android:id="@+id/connect" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:text="@string/s_smb_connect" />
+        <Button android:id="@+id/connect_guest" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:text="@string/s_smb_connect_guest" />
+        <TextView android:id="@+id/status" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:textColor="#FFFFFF" android:textSize="14sp" />
+        <TextView android:id="@+id/location" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:textColor="#BBBBBB" android:textSize="12sp" />
+        <com.ai.playtv.view.loading.CustomLoadingView android:id="@+id/loading"
+            android:layout_width="wrap_content" android:layout_height="wrap_content" />
+    </LinearLayout>
+    <FrameLayout android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1">
+        <ListView android:id="@+id/files" android:layout_width="match_parent" android:layout_height="match_parent"
+            android:focusable="true" android:divider="#555555" android:dividerHeight="1dp" />
+        <LinearLayout android:id="@+id/player_panel" android:layout_width="match_parent"
+            android:layout_height="match_parent" android:orientation="vertical" android:visibility="gone"
+            android:background="#000000">
+            <SurfaceView android:id="@+id/video" android:layout_width="match_parent" android:layout_height="0dp"
+                android:layout_weight="1" />
+            <TextView android:id="@+id/playback_status" android:layout_width="match_parent"
+                android:layout_height="wrap_content" android:textColor="#FFFFFF" />
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal">
+                <Button android:id="@+id/backward" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                    android:text="@string/s_smb_back_10" />
+                <Button android:id="@+id/toggle" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                    android:text="@string/s_smb_toggle" />
+                <Button android:id="@+id/forward" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                    android:text="@string/s_smb_forward_10" />
+                <Button android:id="@+id/stop" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                    android:text="@string/s_smb_stop" />
+            </LinearLayout>
+        </LinearLayout>
+    </FrameLayout>
+</LinearLayout>

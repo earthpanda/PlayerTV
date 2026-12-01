@@ -1,0 +1,24 @@
+<resources>
+    <string name="s_smb_host">Server address</string>
+    <string name="s_smb_share">Share name (empty lists shares)</string>
+    <string name="s_smb_user">Username (empty uses saved credentials)</string>
+    <string name="s_smb_password">Password</string>
+    <string name="s_smb_connect">Connect / retry with another account</string>
+    <string name="s_smb_connect_guest">Connect as guest</string>
+    <string name="s_smb_back_10">Back 10 seconds</string>
+    <string name="s_smb_toggle">Play / pause</string>
+    <string name="s_smb_forward_10">Forward 10 seconds</string>
+    <string name="s_smb_stop">Back to files</string>
+    <string name="s_smb_loading">Reading</string>
+    <string name="s_smb_host_required">Enter a server address</string>
+    <string name="s_smb_access_denied">Access denied. Check permissions or retry with another account.</string>
+    <string name="s_smb_auth_rejected">The server rejected the username or password. Enter them again.</string>
+    <string name="s_smb_credential_store_failed">Could not read or save credentials. Existing records were kept.</string>
+    <string name="s_smb_timeout">Connection timed out</string>
+    <string name="s_smb_failed">Connection or read failed. Check server, share and network; this version supports SMB2/3.</string>
+    <string name="s_smb_player_failed">Player unavailable or playback failed.</string>
+    <string name="s_smb_empty">This directory is empty</string>
+    <string name="s_smb_directory">[Directory] %1$s</string>
+    <string name="s_smb_location">Server: %1$s　Share: %2$s　Path: /%3$s　Protocol: %4$s</string>
+    <string name="s_smb_playback">%1$s　%2$d / %3$d s</string>
+</resources>

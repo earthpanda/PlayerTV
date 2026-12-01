@@ -14,6 +14,7 @@ import androidx.activity.OnBackPressedCallback
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import com.ai.playtv.R
+import com.ai.playtv.BuildConfig
 import com.ai.playtv.SourcePreviewApplication
 import com.ai.playtv.base.ui.loading.OperationLoadingController
 import com.ai.playtv.base.ui.KeyboardController
@@ -206,6 +207,12 @@ class SourceEntryActivity : BaseMviActivity<ActivitySourceEntryBinding, SourceEn
         binding.kindEmby.setOnFocusChangeListener { _, focused -> if (focused) selectKind(AddKind.EMBY) }
         binding.kindRepo.setOnClickListener { selectKind(AddKind.REPOSITORY); keyboard.showAfterLayout(requestFocus = true) }
         binding.kindEmby.setOnClickListener { selectKind(AddKind.EMBY); binding.embyAddress.requestFocus() }
+        if (BuildConfig.SMB_TEST) {
+            binding.kindSmbTest.visibility = View.VISIBLE
+            binding.kindSmbTest.setOnClickListener {
+                startActivity(Intent().setClassName(this, "com.ai.playtv.ui.test.smb.SmbBrowserActivity"))
+            }
+        }
         binding.submit.setOnClickListener { viewModel.onEvent(SourceEntryEvent.Submit(binding.sourceUrl.text.toString())) }
         binding.lanRetry.setOnClickListener { updateLanReceiver(restart = true) }
         binding.embyConnect.setOnClickListener {
@@ -349,7 +356,7 @@ class SourceEntryActivity : BaseMviActivity<ActivitySourceEntryBinding, SourceEn
     /** Up from the content's top edge goes back to the tabs. */
     private fun returnsToTabs(view: View?): Boolean = when {
         view == null -> false
-        view === binding.kindRepo || view === binding.kindEmby || view === binding.addSource -> true
+        view === binding.kindRepo || view === binding.kindEmby || view === binding.kindSmbTest || view === binding.addSource -> true
         selectedTab == HomeTab.LIBRARY ->
             binding.libraryList.findContainingViewHolder(view)?.bindingAdapterPosition == 0
         else -> false

@@ -14,6 +14,9 @@ android {
         consumerProguardFiles("consumer-rules.pro")
         testInstrumentationRunner = "android.test.InstrumentationTestRunner"
     }
+    if (providers.gradleProperty("playbackSmbTest").map { it.equals("true", ignoreCase = true) }.orElse(false).get()) {
+        sourceSets["debug"].java.srcDir("src/smbTest/java")
+    }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17

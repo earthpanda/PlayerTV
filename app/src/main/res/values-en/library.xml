@@ -16,6 +16,7 @@
     <string name="s_add_subtitle">A repository link is searched for videos, playlists and live channels. An Emby server joins the library after you sign in.</string>
     <string name="s_add_kind_repo">Repository link</string>
     <string name="s_add_kind_emby">Emby server</string>
+    <string name="s_add_kind_smb_test">SMB test</string>
     <string name="s_add_scan">Scan with phone</string>
     <string name="s_add_scan_hint">Scan with your phone camera to open the send page</string>
     <string name="s_add_or">or</string>

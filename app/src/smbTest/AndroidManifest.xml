@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">
+    <application>
+        <service android:name=".service.homecontent.HomeContentService" tools:node="remove" />
+        <activity-alias android:name=".ui.test.sourceentry.ShareSourceImportActivity" tools:node="remove" />
+        <activity-alias android:name=".ui.test.sourceentry.SourceEntryActivity" tools:node="remove" />
+        <activity android:name=".ui.test.smb.SmbBrowserActivity" android:exported="true" android:screenOrientation="landscape" />
+        <activity android:name=".ui.test.smb.SmbAutomationActivity" android:exported="true"
+            android:permission="android.permission.DUMP" android:screenOrientation="landscape" />
+    </application>
+</manifest>

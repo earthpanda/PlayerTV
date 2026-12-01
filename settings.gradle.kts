@@ -21,7 +21,7 @@ dependencyResolutionManagement {
             forRepository {
                 maven {
                     name = "playbackSdkLocal"
-                    url = uri("sdk-maven")
+                    url = uri(providers.gradleProperty("playbackSdkRepository").orElse("sdk-maven").get())
                 }
             }
             filter { includeGroup("com.ai.media") }

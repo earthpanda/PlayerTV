@@ -18,6 +18,11 @@ if (packageRequested && !playbackSdkBuildVersion.isPresent) {
     throw GradleException("Use .\\build-playtv.ps1 to select the PlaybackSDK and build Tivplay.")
 }
 subprojects {
+    if (providers.gradleProperty("playbackSmbTest").map { it.equals("true", ignoreCase = true) }.orElse(false).get()) {
+        val smbBuildRoot = providers.gradleProperty("playbackSmbBuildRoot").orNull
+            ?: throw GradleException("SMB test builds require an isolated output directory from build-playtv.ps1")
+        layout.buildDirectory.set(rootProject.file(smbBuildRoot).resolve(name))
+    }
     configurations.configureEach {
         resolutionStrategy.eachDependency {
             if (requested.group == "com.ai.media" && requested.name == "playback-android") {

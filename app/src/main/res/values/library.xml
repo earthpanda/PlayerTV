@@ -16,6 +16,7 @@
     <string name="s_add_subtitle">仓库链接会自动查找其中的视频、播放列表和直播频道；Emby 服务器登录后加入片库。</string>
     <string name="s_add_kind_repo">仓库链接</string>
     <string name="s_add_kind_emby">Emby 服务器</string>
+    <string name="s_add_kind_smb_test">SMB 测试</string>
     <string name="s_add_scan">手机扫码</string>
     <string name="s_add_scan_hint">用手机相机扫描，打开发送页面</string>
     <string name="s_add_or">或</string>
