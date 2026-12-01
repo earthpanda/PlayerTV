@@ -218,7 +218,7 @@ class LibraryHomeContent(private val context: Context, private val library: Home
         /** The host gives each image about two seconds. */
         const val IMAGE_BUDGET_MS = 1_200L
         /** Bumped when a card's drawing changes, so the host sees a new path. */
-        const val ART_VERSION = "v3"
+        const val ART_VERSION = "v4"
         val SHORTCUTS = setOf(HomeContentActions.SHARE_CODE, HomeContentActions.HISTORY, HomeContentActions.SEARCH)
         val LIBRARY_SLOTS = listOf(HomeContentActions.CONTINUE_WATCHING, HomeContentActions.RECENT_CHANNEL,
             HomeContentActions.RECENT_SOURCE)

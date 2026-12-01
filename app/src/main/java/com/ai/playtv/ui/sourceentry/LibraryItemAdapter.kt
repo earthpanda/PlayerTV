@@ -33,9 +33,14 @@ class LibraryItemAdapter(private val covers: LibraryCoverLoader, private val liv
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): Holder = Holder(
         ItemLibraryItemBinding.inflate(LayoutInflater.from(parent.context), parent, false)).also { holder ->
         holder.binding.itemName.setLines(1)
-        holder.binding.root.setOnFocusChangeListener { _, focused -> applyFocus(holder, focused, animateFocus()) }
+        holder.binding.root.setOnFocusChangeListener { _, focused ->
+            val owner = holder.bindingAdapter as? LibraryItemAdapter ?: return@setOnFocusChangeListener
+            owner.applyFocus(holder, focused, owner.animateFocus())
+        }
         holder.binding.root.setOnClickListener {
-            currentList.getOrNull(holder.bindingAdapterPosition)?.let(onSelect)
+            // The shared pool can move this holder between category adapters.
+            val owner = holder.bindingAdapter as? LibraryItemAdapter ?: return@setOnClickListener
+            owner.currentList.getOrNull(holder.bindingAdapterPosition)?.let(owner.onSelect)
         }
         holder.binding.itemTile.addOnLayoutChangeListener { view, _, _, _, _, _, _, _, _ ->
             view.pivotX = view.width / 2f

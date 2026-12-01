@@ -51,6 +51,43 @@ class HlsPlaylistTest {
             as HlsPlaylist.Media).usable)
     }
 
+    @Test fun coverUsesTheMiddleOfTheLongestContinuousSectionByDuration() {
+        val playlist = buildString {
+            appendLine("#EXTM3U")
+            repeat(8) { appendLine("#EXTINF:4,\nopening$it.ts") }
+            appendLine("#EXT-X-DISCONTINUITY")
+            repeat(10) { appendLine("#EXTINF:1,\nad$it.ts") }
+            appendLine("#EXT-X-DISCONTINUITY")
+            repeat(5) { appendLine("#EXTINF:12,\nepisode$it.ts") }
+            appendLine("#EXT-X-ENDLIST")
+        }
+        val media = HlsPlaylists.parse(playlist, base) as HlsPlaylist.Media
+        assertEquals("episode2.ts", HlsPlaylists.pickSegment(media.segments)?.uri?.path?.substringAfterLast('/'))
+    }
+
+    @Test fun adCuesAndGapsAreNeverCoverCandidates() {
+        val media = HlsPlaylists.parse("""
+            #EXTM3U
+            #EXT-X-CUE-OUT:12
+            #EXTINF:6,
+            ad.ts
+            #EXT-X-CUE-OUT-CONT:6/12
+            #EXTINF:6,
+            ad2.ts
+            #EXT-X-CUE-IN
+            #EXTINF:6,
+            episode.ts
+            #EXT-X-GAP
+            #EXTINF:6,
+            missing.ts
+            #EXT-X-ENDLIST
+        """.trimIndent(), base) as HlsPlaylist.Media
+        val segment = HlsPlaylists.pickSegment(media.segments)
+        assertEquals("episode.ts", segment?.uri?.path?.substringAfterLast('/'))
+        assertNull(HlsPlaylists.pickSegment(media.segments - requireNotNull(segment)))
+        assertNull(HlsPlaylists.pickSegment(emptyList()))
+    }
+
     @Test fun nonPlaylistTextIsRejected() {
         assertNull(HlsPlaylists.parse("<html></html>", base))
         assertTrue(HlsPlaylists.parse("﻿#EXTM3U\n#EXT-X-ENDLIST", base) is HlsPlaylist.Media)

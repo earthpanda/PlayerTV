@@ -50,11 +50,13 @@ object ImageLoader {
         checkMainThread()
         val token = Any()
         view.setTag(R.id.support_image_request_token, token)
+        // Glide's Bitmap disk key uses the object's string identity, which can repeat after restart.
+        val cacheOnDisk = options.cacheEnabled && source !is Bitmap
         var request = RequestOptions().placeholder(resource(view, options.placeholderRes))
             .error(resource(view, options.errorRes))
             .fallback(resource(view, options.fallbackRes))
             .skipMemoryCache(!options.cacheEnabled)
-            .diskCacheStrategy(if (options.cacheEnabled) DiskCacheStrategy.AUTOMATIC else DiskCacheStrategy.NONE)
+            .diskCacheStrategy(if (cacheOnDisk) DiskCacheStrategy.AUTOMATIC else DiskCacheStrategy.NONE)
         val scale = when (options.scale) {
             ImageLoadOptions.Scale.CENTER_CROP -> CenterCrop()
             ImageLoadOptions.Scale.FIT_CENTER -> FitCenter()
@@ -69,8 +71,8 @@ object ImageLoader {
         val manager = Glide.with(view)
         val builder = manager.load(source).apply(request)
         if (fallback != null) {
-            builder.thumbnail(manager.load(fallback).apply(request))
-                .error(manager.load(fallback).apply(request))
+            val fallbackRequest = manager.load(fallback).apply(request.clone().diskCacheStrategy(DiskCacheStrategy.NONE))
+            builder.thumbnail(fallbackRequest).error(fallbackRequest.clone())
         }
         builder.listener(object : RequestListener<Drawable> {
             override fun onLoadFailed(e: GlideException?, model: Any?, target: Target<Drawable>, isFirstResource: Boolean): Boolean {

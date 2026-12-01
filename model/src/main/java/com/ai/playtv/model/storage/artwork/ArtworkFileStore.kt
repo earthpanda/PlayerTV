@@ -13,7 +13,7 @@ import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 import java.security.MessageDigest
 
-enum class ArtworkSlot { SMALL, BACKGROUND }
+enum class ArtworkSlot(internal val extension: String) { SMALL("small-v2"), BACKGROUND("background") }
 
 /** Returns false when the input should be retained without conversion. */
 fun interface ArtworkImageEncoder { fun encode(input: File, output: File, slot: ArtworkSlot): Boolean }
@@ -137,7 +137,7 @@ class ArtworkFileStore(private val directory: File, private val maxImageBytes: L
         }
     }
 
-    /** Retry incomplete file deletions before any new ticket or write in this instance. */
+    /** Retry incomplete deletions and reclaim covers from the old sampling algorithm. */
     private fun recoverPendingDeletes() {
         if (!directory.exists()) return
         if (Files.isSymbolicLink(directory.toPath()) || !directory.isDirectory) throw IOException("Invalid artwork root")
@@ -152,6 +152,10 @@ class ArtworkFileStore(private val directory: File, private val maxImageBytes: L
                 continue
             }
             for (file in files) {
+                if (file.name.matches(LEGACY_SMALL) && file.isFile && !Files.isSymbolicLink(file.toPath())) {
+                    deleteFile(file)
+                    continue
+                }
                 val match = ITEM_DELETE.matchEntire(file.name) ?: continue
                 completeItemDelete(dir, match.groupValues[1], markerFile(dir, file.name))
             }
@@ -181,7 +185,8 @@ class ArtworkFileStore(private val directory: File, private val maxImageBytes: L
         var unknown = false
         for (file in files) {
             if (file.name == SOURCE_DELETE) continue
-            if ((file.name.matches(MANAGED) || file.name.matches(PENDING) || file.name.matches(ITEM_DELETE)) &&
+            if ((file.name.matches(MANAGED) || file.name.matches(LEGACY_SMALL) ||
+                file.name.matches(PENDING) || file.name.matches(ITEM_DELETE)) &&
                 file.isFile && !Files.isSymbolicLink(file.toPath())) deleteFile(file)
             else unknown = true
         }
@@ -207,7 +212,7 @@ class ArtworkFileStore(private val directory: File, private val maxImageBytes: L
     }
 
     private fun managedFile(dir: File, item: String, slot: ArtworkSlot): File {
-        val file = File(dir, "$item.${slot.name.lowercase(java.util.Locale.ROOT)}")
+        val file = File(dir, "$item.${slot.extension}")
         if (Files.isSymbolicLink(file.toPath()) || file.canonicalFile.parentFile != dir.canonicalFile) throw IOException("Invalid artwork file")
         return file
     }
@@ -257,7 +262,8 @@ class ArtworkFileStore(private val directory: File, private val maxImageBytes: L
 
     private companion object {
         val HASH = Regex("[0-9a-f]{64}")
-        val MANAGED = Regex("[0-9a-f]{64}\\.(small|background)")
+        val MANAGED = Regex("[0-9a-f]{64}\\.(small-v2|background)")
+        val LEGACY_SMALL = Regex("[0-9a-f]{64}\\.small")
         val PENDING = Regex("pending_[0-9]+\\.part")
         val ITEM_DELETE = Regex("delete-item-([0-9a-f]{64})")
         const val SOURCE_DELETE = "delete-source"

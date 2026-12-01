@@ -5,8 +5,8 @@ import java.net.URI
 /** A bandwidth-tagged entry of an HLS master playlist. */
 data class HlsVariant(val uri: URI, val bandwidth: Long?)
 
-/** One media segment and its declared duration. */
-data class HlsSegment(val uri: URI, val durationMs: Long?)
+/** One media segment and its position relative to the playlist's splice boundaries. */
+data class HlsSegment(val uri: URI, val durationMs: Long?, val section: Int, val eligibleForCover: Boolean)
 
 /**
  * The parts of an HLS playlist that cover thumbnails need. A media playlist is usable for a frame
@@ -31,6 +31,9 @@ object HlsPlaylists {
         var pendingBandwidth: Long? = null
         var pendingVariant = false
         var pendingDuration: Long? = null
+        var section = 0
+        var inAdBreak = false
+        var gap = false
         var endList = false
         var encrypted = false
         var unsupported = false
@@ -41,7 +44,12 @@ object HlsPlaylists {
                     pendingBandwidth = attribute(line, "BANDWIDTH")?.toLongOrNull()
                 }
                 line.startsWith("#EXTINF:") -> pendingDuration = line.removePrefix("#EXTINF:").substringBefore(',')
-                    .toDoubleOrNull()?.takeIf { it >= 0 }?.let { (it * 1000).toLong() }
+                    .toDoubleOrNull()?.takeIf { it.isFinite() && it in 0.0..86_400.0 }?.let { (it * 1000).toLong() }
+                line == "#EXT-X-DISCONTINUITY" -> section++
+                line == "#EXT-X-CUE-OUT" || line.startsWith("#EXT-X-CUE-OUT:") ||
+                    line.startsWith("#EXT-X-CUE-OUT-CONT:") -> inAdBreak = true
+                line == "#EXT-X-CUE-IN" || line.startsWith("#EXT-X-CUE-IN:") -> inAdBreak = false
+                line == "#EXT-X-GAP" -> gap = true
                 line == "#EXT-X-ENDLIST" -> endList = true
                 line.startsWith("#EXT-X-PLAYLIST-TYPE:") -> if (line.endsWith("VOD")) endList = true
                 line.startsWith("#EXT-X-KEY:") -> if (attribute(line, "METHOD")?.equals("NONE", true) != true) encrypted = true
@@ -50,8 +58,9 @@ object HlsPlaylists {
                 else -> {
                     val uri = runCatching { base.resolve(line) }.getOrNull()
                     if (pendingVariant) { if (uri != null) variants += HlsVariant(uri, pendingBandwidth); pendingVariant = false }
-                    else if (uri != null) segments += HlsSegment(uri, pendingDuration)
+                    else if (uri != null) segments += HlsSegment(uri, pendingDuration, section, !inAdBreak && !gap)
                     pendingDuration = null
+                    gap = false
                 }
             }
         }
@@ -67,9 +76,25 @@ object HlsPlaylists {
         variants.filter { (it.bandwidth ?: Long.MAX_VALUE) <= maxBandwidth }.maxByOrNull { it.bandwidth ?: 0 }
             ?: variants.minByOrNull { it.bandwidth ?: Long.MAX_VALUE }
 
-    /** About a tenth of the way in, skipping the opening segment that is often a logo or black. */
-    fun pickSegment(segments: List<HlsSegment>): HlsSegment? =
-        segments.getOrNull((segments.size / 10).coerceIn(minOf(1, segments.size - 1), segments.size - 1))
+    /** Spliced playlists can insert short ad sections at the old ten-percent sampling point. */
+    fun pickSegment(segments: List<HlsSegment>): HlsSegment? {
+        val eligible = segments.filter(HlsSegment::eligibleForCover)
+        val sections = eligible.groupBy(HlsSegment::section)
+        if (sections.size <= 1) return eligible.getOrNull((eligible.size / 10).coerceAtLeast(1)) ?: eligible.firstOrNull()
+
+        val timed = eligible.all { (it.durationMs ?: 0L) > 0 }
+        if (!timed) {
+            val longest = sections.values.maxBy { it.size }
+            return longest[longest.size / 2]
+        }
+        val longest = sections.values.maxBy { part -> part.sumOf { requireNotNull(it.durationMs) } }
+        val midpoint = longest.sumOf { requireNotNull(it.durationMs) } / 2
+        var elapsed = 0L
+        return longest.first { segment ->
+            elapsed += requireNotNull(segment.durationMs)
+            elapsed > midpoint
+        }
+    }
 
     private fun attribute(line: String, name: String): String? =
         Regex("(?:^|[:,])$name=(\"[^\"]*\"|[^,]*)").find(line)?.groupValues?.get(1)?.trim('"')

@@ -15,6 +15,25 @@ class ArtworkFileStoreTest {
     private val image = Base64.getDecoder().decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/V1sAAAAASUVORK5CYII=")
     private fun input(bytes: ByteArray = image) = ByteArrayInputStream(bytes)
 
+    @Test fun oldCoversAreReclaimedAndBackgroundKeepsItsCache() = runBlocking {
+        val root = temporary.newFolder("artwork")
+        val store = ArtworkFileStore(root, 128, 160)
+        val ticket = store.ticket("source", "item")
+        val saved = store.save(ticket, ArtworkSlot.SMALL, input())
+        val background = store.save(ticket, ArtworkSlot.BACKGROUND, input())
+        val old = File(saved.parentFile, saved.nameWithoutExtension + ".small")
+        assertTrue(saved.renameTo(old))
+        val unrelated = File(saved.parentFile, "notes.small").apply { writeText("keep") }
+
+        val reopened = ArtworkFileStore(root, 128, 160)
+        assertNull(reopened.find("source", "item", ArtworkSlot.SMALL))
+        assertFalse(old.exists())
+        assertArrayEquals(image, background.readBytes())
+        assertTrue(unrelated.isFile)
+        val regenerated = reopened.save(reopened.ticket("source", "item"), ArtworkSlot.SMALL, input())
+        assertEquals(saved, regenerated)
+    }
+
     @Test fun savesSeparatelyAndDeletesOnlyTheRequestedOwner() = runBlocking {
         val root = temporary.newFolder("artwork")
         val store = ArtworkFileStore(root, 1024, 4096)
