@@ -1,5 +1,7 @@
 # TV 播放与遥控器技术验证 Spec
 
+2026-12-01 发布 `0.1.2`，Android `versionCode` 为 `3`。Release 构建成功，双 ARM 架构的 APK 原生库与 SDK AAR 一致。本轮核对了 APK 包名 `com.ai.playtv`、应用名 Tivplay、版本号、最低 API 26，以及与 GitHub 发布的 `0.1.1` APK 相同的签名证书。APK SHA-256 为 `a013fb5affdbd9f45817aa0ce882ae9e1083bdd65e7e3fb83b6b165855af8ed5`。构建日志 `build/verification/packaging/20261201061112684-app.log`，版本与签名核对结果在 `build/verification/release-v0.1.2/`。本次 Gradle 进程已退出。本轮未安装到电视，播放行为、字幕、SMB 和遥控器交互待 Release 包实测。
+
 2026-11-30 防屏保后续实测：在已安装的隔离 debug 测试包中，实际播放节目时 `mHoldScreenWindow` 指向播放页，暂停后及退出后均为 `null`；一次不可达影片失败时也为 `null`。这是一次播放/暂停/退出及一次失败的观察，缓冲、恢复和后台等仍未覆盖，尚不能计为完整 3/3 专项。
 
 2026-11-30 防屏保构建与初步观察：包含本轮亮屏逻辑的隔离 debug 包 `c519e9fe6b646931e355aa2678101fdbfc3bbc3b50032eb67535926472b3e9a7` 构建成功并覆盖安装到电视，设备摘要一致；从片库进入播放页时观察到窗口 `KEEP_SCREEN_ON`，随后切换至搜索页时 `mHoldScreenWindow=null`。未取得该次播放实际阶段、暂停及恢复的完整证据，不能计入 3 次有效专项。后续优化包 `bd1a2aca04708837b6cac9100b67ac908bec29e05d99072f053fa863a405a58f` 已构建但按用户要求暂停电视操作，未安装或复测。
