@@ -24,7 +24,7 @@
     <string name="s_tv_preview_no_source">未选择播放来源</string>
     <string name="s_tv_preview_zero_time">00:00</string>
     <string name="s_tv_preview_unknown_time">--:--</string>
-    <string name="s_tv_preview_controls_hint">按住 ◀ ▶ 快退/快进 · OK 暂停/播放 · ▼ 节目列表 · ▲ 设置</string>
+    <string name="s_tv_preview_controls_hint">◀ ▶ 快退/快进（长按加速） · OK 暂停/播放 · ▼ 节目列表 · ▲ 设置</string>
     <string name="s_tv_preview_seek_unavailable">当前视频不支持快进或后退</string>
     <string name="s_tv_preview_progress_description">播放进度</string>
     <string name="s_tv_preview_playlist">播放列表</string>

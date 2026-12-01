@@ -64,6 +64,7 @@ class TvPlaybackActivity : BaseMviActivity<ActivityTvPlaybackBinding, TvPlayback
         const val EXTRA_SMB_PATH = "smb_play_path"
         /** With [EXTRA_HISTORY_ID] and [EXTRA_ITEM_ID]: position in ms to continue that item from. */
         const val EXTRA_START_MS = "source_start_ms"
+        private const val REMOTE_SEEK_UPDATE_MS = 33L
     }
     override val viewModelClass = TvPlaybackViewModel::class.java
     override fun createViewModelFactory(): ViewModelProvider.Factory =
@@ -131,9 +132,12 @@ class TvPlaybackActivity : BaseMviActivity<ActivityTvPlaybackBinding, TvPlayback
     private var gestureStartMs = 0L
     private var gestureDurationMs = 0L
     private var touchMode = 0 // 0 undecided, 1 horizontal, 2 vertical
-    private var heldKey: Int? = null
-    private var heldSinceMs = 0L
-    private var longSeekStarted = false
+    /** Capture the origin once so playback updates and key repeat do not move it during a hold. */
+    private data class RemoteSeek(val keyCode: Int, val downTimeMs: Long, val originMs: Long, val sourceId: String?) {
+        val forward: Boolean get() = keyCode == KeyEvent.KEYCODE_DPAD_RIGHT
+    }
+    private val remoteSeekDelayMs = ViewConfiguration.getLongPressTimeout().toLong()
+    private var remoteSeek: RemoteSeek? = null
     private var videoTouchActive = false
     private var progressTracking = false
     private var playbackVisible = false
@@ -158,20 +162,22 @@ class TvPlaybackActivity : BaseMviActivity<ActivityTvPlaybackBinding, TvPlayback
         render(state)
         scheduleHide()
     }
-    private val seekStep = object : Runnable {
+    private val updateRemoteSeek = object : Runnable {
         override fun run() {
-            val key = heldKey ?: return
-            longSeekStarted = true
-            val duration = state.durationMs
-            if (state.seekable && duration != null && duration > 0 && gestureSource == state.activeId) {
-                val increment = TvPreviewSeekMath.remoteStepMs(SystemClock.uptimeMillis() - heldSinceMs)
-                val delta = if (key == KeyEvent.KEYCODE_DPAD_RIGHT) increment else -increment
-                previewMs = TvPreviewSeekMath.step(previewMs ?: pendingSeek?.targetMs ?: state.positionMs, delta, duration)
-                renderProgress()
-            } else {
-                binding.hint.setText(R.string.s_tv_preview_seek_unavailable)
+            val seek = remoteSeek ?: return
+            val duration = seekableDuration() ?: return
+            val movingForMs = SystemClock.uptimeMillis() - seek.downTimeMs - remoteSeekDelayMs
+            val target = TvPreviewSeekMath.remoteTarget(seek.originMs, duration, seek.forward, movingForMs) ?: return
+            val previous = previewMs
+            if (target != previous) {
+                previewMs = target
+                binding.progress.positionMs = target
+                if (previous?.div(1_000) != target / 1_000) binding.elapsed.text = time(target)
             }
-            handler.postDelayed(this, 350L)
+            val boundary = if (seek.forward) duration else 0L
+            if (target != boundary) {
+                handler.postDelayed(this, REMOTE_SEEK_UPDATE_MS)
+            }
         }
     }
     private val sourceAdapter = TvPreviewSourceAdapter { row ->
@@ -211,6 +217,7 @@ class TvPlaybackActivity : BaseMviActivity<ActivityTvPlaybackBinding, TvPlayback
         binding.playlist.setNumColumns(1)
         binding.playlist.adapter = sourceAdapter
         binding.progress.onTracking = { target ->
+            resetRemoteSeek()
             progressTracking = true
             handler.removeCallbacks(hideControls)
             showControls(scheduleHide = false)
@@ -221,7 +228,7 @@ class TvPlaybackActivity : BaseMviActivity<ActivityTvPlaybackBinding, TvPlayback
         }
         binding.progress.onFinishTracking = { target ->
             progressTracking = false
-            commitSeek(target)
+            commitSeek(target, gestureSource)
             previewMs = null
             renderProgress()
             scheduleHide()
@@ -238,14 +245,20 @@ class TvPlaybackActivity : BaseMviActivity<ActivityTvPlaybackBinding, TvPlayback
         playbackVisible = false
         updateScreenAwake(state)
         handler.removeCallbacks(hideControls)
-        handler.removeCallbacks(seekStep)
+        resetRemoteSeek()
         clearPendingSeek()
-        heldKey = null
         videoTouchActive = false
         progressTracking = false
         previewMs = null
         viewModel.onEvent(TvPlaybackEvent.Background)
         super.onStop()
+    }
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (!hasFocus && resetRemoteSeek()) {
+            renderProgress()
+            scheduleHide()
+        }
     }
     override fun onDestroy() { binding.video.holder.removeCallback(this); viewModel.attachSurface(null); super.onDestroy() }
     override fun surfaceCreated(holder: SurfaceHolder) { viewModel.attachSurface(holder.surface) }
@@ -258,7 +271,9 @@ class TvPlaybackActivity : BaseMviActivity<ActivityTvPlaybackBinding, TvPlayback
         val previousSourceId = previousState.activeId
         this.state = state
         updateScreenAwake(state)
-        if (state.sourceResolving || previousSourceId != state.activeId) previewMs = null
+        val sourceChanged = state.sourceResolving || previousSourceId != state.activeId
+        val remoteSeekCanceled = (sourceChanged || seekableDuration() == null) && resetRemoteSeek()
+        if (sourceChanged) previewMs = null
         val pending = pendingSeek
         if (pending != null && (state.activeId != pending.sourceId || state.sourceResolving ||
                 state.phase in setOf("FAILED", "ENDED", "IDLE", "RELEASING", "RELEASED") ||
@@ -331,7 +346,7 @@ class TvPlaybackActivity : BaseMviActivity<ActivityTvPlaybackBinding, TvPlayback
         binding.importStatus.visibility = if (binding.importStatus.text.isEmpty()) View.GONE else View.VISIBLE
         renderProgress()
         renderSettings(state)
-        if (pending != null && pendingSeek == null) scheduleHide()
+        if (remoteSeekCanceled || (pending != null && pendingSeek == null)) scheduleHide()
     }
 
     /** Keep the display awake only while this page is visible and playback is active. */
@@ -384,6 +399,7 @@ class TvPlaybackActivity : BaseMviActivity<ActivityTvPlaybackBinding, TvPlayback
 
     private fun openSettings() {
         if (binding.playlistOverlay.visibility == View.VISIBLE) closePlaylist()
+        if (resetRemoteSeek()) renderProgress()
         handler.removeCallbacks(hideControls)
         if (isPlayingForControls(state)) hideControlBars(byUser = false)
         settingsBack.isEnabled = true
@@ -422,8 +438,7 @@ class TvPlaybackActivity : BaseMviActivity<ActivityTvPlaybackBinding, TvPlayback
     private fun hideControlBars(byUser: Boolean) {
         handler.removeCallbacks(hideControls)
         if (byUser) {
-            handler.removeCallbacks(seekStep)
-            heldKey = null
+            resetRemoteSeek()
             videoTouchActive = false
             progressTracking = false
             binding.progress.cancelTracking()
@@ -455,7 +470,8 @@ class TvPlaybackActivity : BaseMviActivity<ActivityTvPlaybackBinding, TvPlayback
         displayedPhase(state) == "PLAYING" && !state.sourceResolving && state.error == null
 
     private fun canHideControls(): Boolean = isPlayingForControls(state) &&
-        binding.playlistOverlay.visibility != View.VISIBLE && !settingsPanel.visible && heldKey == null && !videoTouchActive && !progressTracking && pendingSeek == null
+        binding.playlistOverlay.visibility != View.VISIBLE && !settingsPanel.visible && remoteSeek == null &&
+        !videoTouchActive && !progressTracking && pendingSeek == null
 
     private fun togglePlayback() {
         val pending = pendingSeek
@@ -474,6 +490,7 @@ class TvPlaybackActivity : BaseMviActivity<ActivityTvPlaybackBinding, TvPlayback
     }
 
     private fun openPlaylist() {
+        if (resetRemoteSeek()) renderProgress()
         handler.removeCallbacks(hideControls)
         if (isPlayingForControls(state)) {
             hideControlBars(byUser = false)
@@ -520,32 +537,56 @@ class TvPlaybackActivity : BaseMviActivity<ActivityTvPlaybackBinding, TvPlayback
                 return true
             }
             KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT -> {
-                if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
-                    handler.removeCallbacks(seekStep)
-                    heldKey = event.keyCode
-                    heldSinceMs = event.downTime
-                    gestureSource = state.activeId
-                    longSeekStarted = false
-                    previewMs = null
-                    showControls(scheduleHide = false)
-                    handler.postDelayed(seekStep, ViewConfiguration.getLongPressTimeout().toLong())
-                } else if (event.action == KeyEvent.ACTION_UP && heldKey == event.keyCode) {
-                    handler.removeCallbacks(seekStep)
-                    heldKey = null
-                    if (longSeekStarted && !event.isCanceled) commitSeek(previewMs)
-                    previewMs = null
-                    renderProgress()
-                    scheduleHide()
-                }
+                handleRemoteSeek(event)
                 return true
             }
         }
         return super.dispatchKeyEvent(event)
     }
 
+    private fun handleRemoteSeek(event: KeyEvent) {
+        when (event.action) {
+            KeyEvent.ACTION_DOWN -> {
+                if (event.repeatCount != 0 || videoTouchActive || progressTracking) return
+                val origin = previewMs ?: pendingSeek?.targetMs ?: state.positionMs
+                resetRemoteSeek()
+                showControls(scheduleHide = false)
+                val duration = seekableDuration()
+                if (duration == null) {
+                    binding.hint.setText(R.string.s_tv_preview_seek_unavailable)
+                    scheduleHide()
+                    return
+                }
+                val seek = RemoteSeek(event.keyCode, event.downTime, origin, state.activeId)
+                remoteSeek = seek
+                previewMs = TvPreviewSeekMath.remoteTarget(seek.originMs, duration, seek.forward, movingForMs = 0L)
+                renderProgress()
+                handler.postAtTime(updateRemoteSeek, seek.downTimeMs + remoteSeekDelayMs + REMOTE_SEEK_UPDATE_MS)
+            }
+            KeyEvent.ACTION_UP -> {
+                val seek = remoteSeek ?: return
+                if (event.keyCode != seek.keyCode || event.downTime != seek.downTimeMs) return
+                val target = previewMs
+                resetRemoteSeek()
+                if (!event.isCanceled) commitSeek(target, seek.sourceId)
+                renderProgress()
+                scheduleHide()
+            }
+        }
+    }
+
+    private fun resetRemoteSeek(): Boolean {
+        if (remoteSeek == null) return false
+        handler.removeCallbacks(updateRemoteSeek)
+        remoteSeek = null
+        previewMs = null
+        return true
+    }
+
     private fun onVideoTouch(event: MotionEvent): Boolean {
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
+                if (resetRemoteSeek()) renderProgress()
                 videoTouchActive = true
                 downX = event.x; downY = event.y; touchMode = 0
                 gestureStartMs = pendingSeek?.targetMs ?: state.positionMs
@@ -571,7 +612,7 @@ class TvPlaybackActivity : BaseMviActivity<ActivityTvPlaybackBinding, TvPlayback
             MotionEvent.ACTION_UP -> {
                 if (!videoTouchActive) return true
                 videoTouchActive = false
-                if (touchMode == 1) commitSeek(previewMs)
+                if (touchMode == 1) commitSeek(previewMs, gestureSource)
                 else if (TvPreviewSeekMath.opensPlaylist(touchMode, event.y - downY,
                         ViewConfiguration.get(this).scaledTouchSlop)) openPlaylist()
                 previewMs = null
@@ -590,9 +631,12 @@ class TvPlaybackActivity : BaseMviActivity<ActivityTvPlaybackBinding, TvPlayback
         return false
     }
 
-    private fun commitSeek(target: Long?) {
-        if (target != null && !state.sourceResolving && state.seekable && (state.durationMs ?: 0L) > 0 && gestureSource == state.activeId) {
-            val duration = state.durationMs ?: return
+    private fun seekableDuration(): Long? =
+        state.durationMs?.takeIf { it > 0L && state.seekable && !state.sourceResolving }
+
+    private fun commitSeek(target: Long?, sourceId: String?) {
+        if (target != null && sourceId == state.activeId) {
+            val duration = seekableDuration() ?: return
             val oldPending = pendingSeek
             pendingSeek = PendingSeek(state.activeId, target.coerceIn(0L, duration), state.positionMs, duration,
                 state.error, oldPending?.playing ?: (state.phase in setOf("PLAYING", "BUFFERING", "PREPARING")))

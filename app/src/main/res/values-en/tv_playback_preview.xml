@@ -24,7 +24,7 @@
     <string name="s_tv_preview_no_source">No source selected</string>
     <string name="s_tv_preview_zero_time">00:00</string>
     <string name="s_tv_preview_unknown_time">--:--</string>
-    <string name="s_tv_preview_controls_hint">Hold ◀ ▶ to seek · OK to play or pause · ▼ list · ▲ settings</string>
+    <string name="s_tv_preview_controls_hint">◀ ▶ seek (hold to speed up) · OK play/pause · ▼ list · ▲ settings</string>
     <string name="s_tv_preview_seek_unavailable">Seeking is unavailable for this video</string>
     <string name="s_tv_preview_progress_description">Playback progress</string>
     <string name="s_tv_preview_playlist">Playlist</string>

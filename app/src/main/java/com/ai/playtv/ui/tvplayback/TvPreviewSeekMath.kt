@@ -2,8 +2,23 @@ package com.ai.playtv.ui.tvplayback
 
 /** Position calculations only; availability and command ownership remain with the player. */
 internal object TvPreviewSeekMath {
-    /** Keep the initial step precise, then accelerate a sustained remote press. */
-    fun remoteStepMs(heldMs: Long): Long = if (heldMs > 1_000L) 60_000L else 10_000L
+    private const val INITIAL_RATE = 0.02 // Fraction of the full timeline per second.
+    private const val TOP_RATE = 0.18
+    private const val RAMP_SECONDS = 4.0
+
+    /** A small initial step, followed by time-based motion once the hold threshold passes. */
+    fun remoteTarget(originMs: Long, durationMs: Long, forward: Boolean, movingForMs: Long): Long? {
+        if (durationMs <= 0L) return null
+        val tapMs = (durationMs / 100L).coerceIn(1_000L, 10_000L)
+        val seconds = movingForMs.coerceAtLeast(0L) / 1_000.0
+        val rampSeconds = seconds.coerceAtMost(RAMP_SECONDS)
+        val rampProgress = rampSeconds / RAMP_SECONDS
+        // Integrate the quadratic rise in speed so dropped updates do not change the distance.
+        val rampDistance = rampSeconds * (INITIAL_RATE + (TOP_RATE - INITIAL_RATE) * rampProgress * rampProgress / 3)
+        val distance = rampDistance + (seconds - rampSeconds) * TOP_RATE
+        val offsetMs = (tapMs + durationMs * distance).coerceAtMost(durationMs.toDouble()).toLong()
+        return step(originMs, if (forward) offsetMs else -offsetMs, durationMs)
+    }
 
     /** Lock a gesture only after sufficient travel and a clear directional majority. */
     fun axis(dx: Float, dy: Float, slop: Int): Int {
