@@ -143,7 +143,14 @@ class TvPlaybackActivity : BaseMviActivity<ActivityTvPlaybackBinding, TvPlayback
     private var playbackVisible = false
     private var controlsDismissedByUser = false
     private val controlsBack = object : OnBackPressedCallback(false) {
-        override fun handleOnBackPressed() = hideControlBars(byUser = true)
+        override fun handleOnBackPressed() {
+            if (!state.sourceResolving && state.phase in setOf("INITIALIZING", "BUFFERING", "PLAYING", "PAUSED")) {
+                hideControlBars(byUser = true)
+            } else {
+                isEnabled = false
+                try { onBackPressedDispatcher.onBackPressed() } finally { isEnabled = true }
+            }
+        }
     }
     private val playlistBack = object : OnBackPressedCallback(false) {
         override fun handleOnBackPressed() = closePlaylist()
