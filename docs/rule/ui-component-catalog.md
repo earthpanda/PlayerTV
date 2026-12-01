@@ -39,6 +39,7 @@
 | CustomLoadingView | app/src/main/java/com/ai/playtv/view/loading；页面状态、来源历史和项目操作加载使用 | 半透明深色卡片、蓝色圆环及可选文字，也支持纯圆环、成功和短暂成功/失败；可见时循环旋转，隐藏或脱离窗口停止；最新外观未构建及功能验收 |
 | CustomPlaybackPositionView | app/src/main/java/com/ai/playtv/view/progress；片库、搜索、来源浏览及媒体服务器卡片使用 | 只读细进度条；由页面传入 0–1000，未知时长传 null 隐藏；不负责存储、续播或播放器控制；验收见片库 Spec |
 | ImageLoader / ImageLoadOptions | support/src/main/java/com/ai/playtv/support/image；片库及搜索 `LibraryCoverLoader`、媒体服务器 `EmbyPosterLoader` 使用 | 主线程绑定与 clear；支持 HTTPS、明确允许的 HTTP、本地文件、Bitmap、字节数组，尺寸和圆角为像素；私有图片由调用方控制缓存及作用域；设备回归待完成 |
+| GeneratedImageCache | 片库、来源浏览、搜索的文字封面由 `LibraryCoverLoader` 使用 | 支持按调用方提供的稳定键写入及读取编码图片。应用级有容量上限的磁盘缓存，在 IO 线程操作 |
 | OperationLoadingController | base/src/main/java/com/ai/playtv/base/ui/loading；项目外观通过 app 的 `createOperationLoadingController` 注入；SourceEntryActivity 的解析操作 | Main 线程 render 操作 ID；宿主停止时隐藏、销毁时关闭；可取消操作通过返回键回调给 ViewModel，不显示取消按钮；base 默认样式仍供未注入的调用使用；最新外观未构建及功能验收 |
 | MessageController / ConfirmationController | base/src/main/java/com/ai/playtv/base/ui/message、dialog | MessageController 已用于 debug 来源入口与播放页的 HTTP 403 提示；ConfirmationController 暂无本项目业务调用，设备验收待完成 |
 | AndroidX ListAdapter | ui/test/sample/SampleAdapter.kt、item_sample.xml | 技术示例，正式列表按业务定义 Adapter，不复制数据模型或引入 MultiType |

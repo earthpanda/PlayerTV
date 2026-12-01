@@ -9,6 +9,8 @@ import com.ai.playtv.base.diagnostics.DiagnosticLevel
 import com.ai.playtv.base.diagnostics.DiagnosticLog
 import com.ai.playtv.model.storage.source.SourceHistoryStore
 import com.ai.playtv.model.storage.artwork.ArtworkFileStore
+import com.ai.playtv.support.image.GeneratedImageCache
+import com.ai.playtv.ui.sourceentry.LibraryCoverLoader
 import com.ai.playtv.model.repository.sourcesearch.SourceSearchIndex
 import com.ai.playtv.di.NetworkDependencies
 import com.ai.playtv.model.network.service.emby.EmbyService
@@ -111,6 +113,12 @@ class SourcePreviewApplication : AppApplication(), HomeContentSource {
                 DiagnosticLog.write(level, DiagnosticEvent("library_cover", "make", reason, errorType = errorType))
             })
     }
+    private val generatedCoverCache by lazy {
+        GeneratedImageCache(File(cacheDir, "generated_card_art"), maxBytes = 32L * 1024 * 1024)
+    }
+
+    fun newLibraryCoverLoader() = LibraryCoverLoader(libraryCovers, generatedCoverCache)
+
     val sourceArtwork: ArtworkFileStore by lazy {
         ArtworkFileStore(File(noBackupFilesDir, "source_artwork"), 5L * 1024 * 1024, 128L * 1024 * 1024)
     }

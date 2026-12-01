@@ -71,7 +71,7 @@ class SourceEntryActivity : BaseMviActivity<ActivitySourceEntryBinding, SourceEn
     private var requestedCards: List<LibrarySourceCard>? = null
     private var requestedRows: List<LibraryRow>? = null
     private val requestedShelfItems = mutableMapOf<LibraryCategory, List<LibraryItemRow>>()
-    private val covers: LibraryCoverLoader by lazy { LibraryCoverLoader((application as SourcePreviewApplication).libraryCovers) }
+    private val covers by lazy { (application as SourcePreviewApplication).newLibraryCoverLoader() }
     private var renderedQrUrl: String? = null
     /** The local HTTP address the form is waiting to have confirmed; editing the address resets it. */
     private var embyConfirmFor: String? = null
@@ -192,8 +192,8 @@ class SourceEntryActivity : BaseMviActivity<ActivitySourceEntryBinding, SourceEn
         }
         libraryRows = LibraryRowsAdapter(sourceAdapter, shelves)
         binding.libraryList.setNumColumns(1)
-        // A shelf is ready before focus moves into it. Cache recently visited rows for quick reversals.
-        binding.libraryList.setExtraLayoutSpace(300.pt)
+        // Lay out another screen of shelves before the first move into the series row.
+        binding.libraryList.setExtraLayoutSpace(resources.displayMetrics.heightPixels)
         binding.libraryList.setItemViewCacheSize(3)
         binding.libraryList.itemAnimator = null
         binding.libraryList.adapter = libraryRows

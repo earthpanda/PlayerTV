@@ -8,6 +8,7 @@ import android.view.View
 import com.ai.playtv.base.util.pt
 import com.ai.playtv.model.contract.sourceentry.LibraryItemRow
 import com.ai.playtv.model.repository.artwork.LibraryCoverRepository
+import com.ai.playtv.support.image.GeneratedImageCache
 import com.ai.playtv.support.image.ImageLoader
 import com.ai.playtv.support.image.ImageLoadOptions
 import com.ai.playtv.support.image.ImageLoadResult
@@ -19,7 +20,10 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.security.MessageDigest
 import kotlin.coroutines.resume
@@ -27,18 +31,19 @@ import kotlin.coroutines.resume
 /**
  * Screen-scoped binding of library card covers. Only cards that are bound (on screen or about to
  * be) ask for a cover; the caller cancels the job on rebind and recycle, which also cancels any
- * download in progress. Glide owns cover decoding and its caches; generated artwork uses a small
- * screen-scoped bitmap cache.
+ * download in progress. Glide owns cover decoding. Generated artwork uses an application disk cache
+ * and a page-local cache of its encoded images.
  *
  * Live channels get a cover generated from the channel name instead ([LiveChannelArt]); other items
  * use a generated title card ([TitleCoverArt]) while waiting or when no usable cover is available.
  * Episode shelves load a cached cover directly and show a title while a missing cover is generated.
- * Generated covers are drawn off the main thread at the tile's size and kept in memory.
+ * Generated covers are drawn off the main thread at the tile's size.
  */
-class LibraryCoverLoader(private val covers: LibraryCoverRepository) : AutoCloseable {
+class LibraryCoverLoader(private val covers: LibraryCoverRepository, private val generated: GeneratedImageCache) : AutoCloseable {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
-    private val memory = object : LruCache<String, Bitmap>(MEMORY_BYTES) {
-        override fun sizeOf(key: String, value: Bitmap) = value.allocationByteCount
+    private val renderLock = Mutex()
+    private val memory = object : LruCache<String, ByteArray>(MEMORY_BYTES) {
+        override fun sizeOf(key: String, value: ByteArray) = value.size
     }
 
     /**
@@ -49,7 +54,7 @@ class LibraryCoverLoader(private val covers: LibraryCoverRepository) : AutoClose
         awaitIdle: (suspend () -> Unit)? = null): Job? {
         showBackdrop(view, true)
         return scope.launch {
-            val art = titleArt(row.name, kicker, width, height)
+            val art = titleArt(view, row.name, kicker, width, height)
             val options = imageOptions(width, height)
             showTitleAndRequestCover(view, row, art, options, awaitIdle)
         }
@@ -61,32 +66,34 @@ class LibraryCoverLoader(private val covers: LibraryCoverRepository) : AutoClose
         val options = imageOptions(width, height)
         val file = covers.cachedCover(row.historyId, row.itemId)
         if (file == null) {
-            val art = titleArt(row.name, kicker, width, height)
+            val art = titleArt(view, row.name, kicker, width, height)
             showTitleAndRequestCover(view, row, art, options, awaitIdle)
             return@launch
         }
         val signature = coverSignature(file)
         if (signature != null &&
             showSeriesCover(view, file, options.copy(cacheScope = signature), awaitIdle)) {
+            showArtwork(view, ImageLoadResult.Success)
             return@launch
         }
 
-        val art = titleArt(row.name, kicker, width, height)
+        val art = titleArt(view, row.name, kicker, width, height)
         awaitIdle()
         ensureActive()
         showTitle(view, art, options)
     }
 
-    private suspend fun showTitleAndRequestCover(view: ImageView, row: LibraryItemRow, art: Bitmap,
+    private suspend fun showTitleAndRequestCover(view: ImageView, row: LibraryItemRow, art: ByteArray,
         options: ImageLoadOptions, awaitIdle: (suspend () -> Unit)?) {
         awaitIdle?.invoke()
         showTitle(view, art, options)
         val file = covers.cover(row.historyId, row.itemId) ?: return
         val signature = coverSignature(file) ?: return
         awaitIdle?.invoke()
-        // Local artwork can contain transparency; keep its background while it loads or displays.
         showBackdrop(view, true)
-        ImageLoader.loadFile(view, file, options.copy(cacheScope = signature), fallback = art)
+        ImageLoader.loadFile(view, file, options.copy(cacheScope = signature), fallback = art) { result ->
+            showArtwork(view, result)
+        }
     }
 
     /** Dispatch the continuation after Glide's callback so a failed request can safely be replaced. */
@@ -101,16 +108,41 @@ class LibraryCoverLoader(private val covers: LibraryCoverRepository) : AutoClose
             }
         }
 
-    private suspend fun titleArt(name: String, kicker: String, width: Int, height: Int): Bitmap {
-        val key = "title|$kicker|$name|$width|$height"
-        return memory.get(key) ?: withContext(Dispatchers.Default) {
-            TitleCoverArt.render(name, kicker, width, height)
-        }.also { memory.put(key, it) }
+    private suspend fun titleArt(view: ImageView, name: String, kicker: String, width: Int, height: Int): ByteArray {
+        val key = artworkKey(view, width, height, "title", kicker, name)
+        return generatedArt(key) { TitleCoverArt.render(name, kicker, width, height) }
     }
 
-    private fun showTitle(view: ImageView, art: Bitmap, options: ImageLoadOptions) {
-        ImageLoader.loadBitmap(view, art, options) { result ->
-            if (result == ImageLoadResult.Success) showBackdrop(view, false)
+    private suspend fun generatedArt(key: String, render: () -> Bitmap): ByteArray {
+        memory.get(key)?.let { return it }
+        return renderLock.withLock {
+            memory.get(key)?.let { return@withLock it }
+            val art = generated.read(key) ?: withContext(Dispatchers.Default) {
+                val bitmap = render()
+                try {
+                    ByteArrayOutputStream().use { out ->
+                        check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, out))
+                        out.toByteArray()
+                    }
+                } finally {
+                    bitmap.recycle()
+                }
+            }.also { bytes -> scope.launch { generated.write(key, bytes) } }
+            memory.put(key, art)
+            art
+        }
+    }
+
+    private fun showTitle(view: ImageView, art: ByteArray, options: ImageLoadOptions) {
+        ImageLoader.loadBytes(view, art, options) { result ->
+            showArtwork(view, result)
+        }
+    }
+
+    private fun showArtwork(view: ImageView, result: ImageLoadResult) {
+        if (result == ImageLoadResult.Success) {
+            view.visibility = View.VISIBLE
+            showBackdrop(view, false)
         }
     }
 
@@ -118,20 +150,23 @@ class LibraryCoverLoader(private val covers: LibraryCoverRepository) : AutoClose
     fun bindChannel(view: ImageView, row: LibraryItemRow, width: Int, height: Int,
         awaitIdle: (suspend () -> Unit)? = null): Job? {
         showBackdrop(view, true)
-        val key = "live|${row.name}|$width|$height"
+        val key = artworkKey(view, width, height, "live", row.name)
         return scope.launch {
-            val bitmap = memory.get(key) ?: withContext(Dispatchers.Default) {
+            val art = generatedArt(key) {
                 LiveChannelArt.render(row.name, width, height)
-            }.also { memory.put(key, it) }
-            awaitIdle?.invoke()
-            ImageLoader.loadBitmap(view, bitmap, imageOptions(width, height)) { result ->
-                if (result == ImageLoadResult.Success) showBackdrop(view, false)
             }
+            awaitIdle?.invoke()
+            showTitle(view, art, imageOptions(width, height))
         }
     }
 
+    private fun artworkKey(view: ImageView, width: Int, height: Int, vararg labels: String): String =
+        (listOf(ARTWORK_VERSION, width.toString(), height.toString(),
+            view.resources.configuration.locales.toLanguageTags()) + labels).joinToString("") { "${it.length}:$it" }
+
     fun clear(view: ImageView) {
         ImageLoader.clear(view)
+        view.visibility = View.GONE
         showBackdrop(view, true)
     }
 
@@ -146,7 +181,8 @@ class LibraryCoverLoader(private val covers: LibraryCoverRepository) : AutoClose
     override fun close() { scope.cancel(); memory.evictAll() }
 
     private companion object {
-        const val MEMORY_BYTES = 24 * 1024 * 1024
+        const val MEMORY_BYTES = 4 * 1024 * 1024
+        const val ARTWORK_VERSION = "title-art-1"
         /**
          * The "image unavailable" picture some image hosts return instead of a cover, seen in device
          * caches (161 × 81). Treated as no cover, so the title card stays. Moved here from the former

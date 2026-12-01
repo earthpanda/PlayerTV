@@ -88,7 +88,7 @@ class SourceSearchActivity : BaseMviActivity<ActivitySourceSearchBinding, Source
         super.onSaveInstanceState(outState)
     }
     override fun initView() {
-        covers = LibraryCoverLoader((application as SourcePreviewApplication).libraryCovers).also { adapter.covers = it }
+        covers = (application as SourcePreviewApplication).newLibraryCoverLoader().also { adapter.covers = it }
         adapter.kicker = { category -> getString(when (category) {
             LibraryCategory.MOVIE -> R.string.s_cover_kicker_movie
             LibraryCategory.SERIES -> R.string.s_cover_kicker_series

@@ -36,22 +36,22 @@ object ImageLoader {
         bind(view, url, options, null, listener)
     }
 
-    fun loadFile(view: ImageView, file: File, options: ImageLoadOptions, fallback: Bitmap? = null,
+    fun loadFile(view: ImageView, file: File, options: ImageLoadOptions, fallback: ByteArray? = null,
         listener: ((ImageLoadResult) -> Unit)? = null) = bind(view, file, options, fallback, listener)
 
     fun loadBitmap(view: ImageView, bitmap: Bitmap, options: ImageLoadOptions,
         listener: ((ImageLoadResult) -> Unit)? = null) = bind(view, bitmap, options, null, listener)
 
-    fun loadBytes(view: ImageView, bytes: ByteArray, options: ImageLoadOptions) =
-        bind(view, bytes, options, null, null)
+    fun loadBytes(view: ImageView, bytes: ByteArray, options: ImageLoadOptions,
+        listener: ((ImageLoadResult) -> Unit)? = null) = bind(view, bytes, options, null, listener)
 
-    private fun bind(view: ImageView, source: Any, options: ImageLoadOptions, fallback: Bitmap?,
+    private fun bind(view: ImageView, source: Any, options: ImageLoadOptions, fallback: ByteArray?,
         listener: ((ImageLoadResult) -> Unit)?) {
         checkMainThread()
         val token = Any()
         view.setTag(R.id.support_image_request_token, token)
-        // Glide's Bitmap disk key uses the object's string identity, which can repeat after restart.
-        val cacheOnDisk = options.cacheEnabled && source !is Bitmap
+        // In-memory objects lack a persistent Glide source identity across processes.
+        val cacheOnDisk = options.cacheEnabled && source !is Bitmap && source !is ByteArray
         var request = RequestOptions().placeholder(resource(view, options.placeholderRes))
             .error(resource(view, options.errorRes))
             .fallback(resource(view, options.fallbackRes))
@@ -67,14 +67,10 @@ object ImageLoader {
             else -> request.transform(scale)
         }
         if (options.widthPx != null && options.heightPx != null) request = request.override(options.widthPx, options.heightPx)
-        options.cacheScope?.let { request = request.signature(ObjectKey(it)) }
         val manager = Glide.with(view)
         val builder = manager.load(source).apply(request)
-        if (fallback != null) {
-            val fallbackRequest = manager.load(fallback).apply(request.clone().diskCacheStrategy(DiskCacheStrategy.NONE))
-            builder.thumbnail(fallbackRequest).error(fallbackRequest.clone())
-        }
-        builder.listener(object : RequestListener<Drawable> {
+        options.cacheScope?.let { builder.signature(ObjectKey(it)) }
+        val targetListener = object : RequestListener<Drawable> {
             override fun onLoadFailed(e: GlideException?, model: Any?, target: Target<Drawable>, isFirstResource: Boolean): Boolean {
                 val status = e?.rootCauses?.filterIsInstance<HttpException>()?.firstOrNull()?.statusCode
                 DiagnosticLog.write(DiagnosticLevel.WARN, DiagnosticEvent("image", "load", "failed",
@@ -89,7 +85,13 @@ object ImageLoader {
                     listener?.let { notifySafely(it, ImageLoadResult.Success) }
                 return false
             }
-        }).into(view)
+        }
+        if (fallback != null) {
+            val fallbackRequest = manager.load(fallback).apply(request.clone().diskCacheStrategy(DiskCacheStrategy.NONE))
+                .listener(targetListener)
+            builder.thumbnail(fallbackRequest).error(fallbackRequest.clone())
+        }
+        builder.listener(targetListener).into(view)
     }
 
     fun clear(view: ImageView) {

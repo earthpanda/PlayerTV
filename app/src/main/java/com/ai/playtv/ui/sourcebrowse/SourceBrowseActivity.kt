@@ -18,7 +18,6 @@ import com.ai.playtv.model.contract.sourcebrowse.SourceBrowseState
 import com.ai.playtv.model.network.service.source.GithubSourceService
 import com.ai.playtv.model.repository.source.SourceRepository
 import com.ai.playtv.ui.BaseMviActivity
-import com.ai.playtv.ui.sourceentry.LibraryCoverLoader
 import com.ai.playtv.ui.sourceentry.SourceCardLabel
 import com.ai.playtv.ui.tvplayback.TvPlaybackActivity
 import java.net.URI
@@ -41,7 +40,7 @@ class SourceBrowseActivity : BaseMviActivity<ActivitySourceBrowseBinding, Source
             SourceRepository(network.service(GithubSourceService::class.java)), network, historyId, app.playbackProgress)
     }
     private val historyId: String by lazy { intent.getStringExtra(EXTRA_HISTORY_ID).orEmpty() }
-    private val covers: LibraryCoverLoader by lazy { LibraryCoverLoader((application as SourcePreviewApplication).libraryCovers) }
+    private val covers by lazy { (application as SourcePreviewApplication).newLibraryCoverLoader() }
     private val adapter: SourceBrowseAdapter by lazy {
         SourceBrowseAdapter(historyId, covers, kicker = { category ->
             getString(when (category) {

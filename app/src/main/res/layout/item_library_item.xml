@@ -9,7 +9,7 @@
         android:foreground="@drawable/library_card_border" android:duplicateParentState="true"
         android:importantForAccessibility="no">
         <ImageView android:id="@+id/item_image" android:layout_width="match_parent" android:layout_height="match_parent"
-            android:scaleType="centerCrop" android:importantForAccessibility="no" />
+            android:scaleType="centerCrop" android:visibility="gone" android:importantForAccessibility="no" />
         <com.ai.playtv.view.progress.CustomPlaybackPositionView android:id="@+id/item_progress"
             android:layout_width="match_parent" android:layout_height="6pt" android:layout_gravity="bottom"
             android:layout_marginStart="14pt" android:layout_marginEnd="14pt" android:layout_marginBottom="12pt" />
