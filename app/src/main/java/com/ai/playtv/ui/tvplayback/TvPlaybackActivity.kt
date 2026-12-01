@@ -20,6 +20,8 @@ import androidx.activity.OnBackPressedCallback
 import androidx.lifecycle.ViewModelProvider
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import com.ai.playback.SmbCredentials
+import com.ai.playback.SmbMediaSource
 import com.ai.playtv.R
 import com.ai.playtv.ui.sourceentry.MediaTitle
 import com.ai.playtv.SourcePreviewApplication
@@ -40,6 +42,7 @@ import com.ai.playtv.model.contract.tvplayback.TvPlaybackState
 import com.ai.playtv.ui.BaseMviActivity
 import com.ai.playtv.ui.sourceentry.SourceEntryActivity
 import java.util.Locale
+import java.io.IOException
 
 class TvPlaybackActivity : BaseMviActivity<ActivityTvPlaybackBinding, TvPlaybackState,
     TvPlaybackEvent, TvPlaybackEffect, TvPlaybackViewModel>(ActivityTvPlaybackBinding::inflate), SurfaceHolder.Callback {
@@ -56,6 +59,9 @@ class TvPlaybackActivity : BaseMviActivity<ActivityTvPlaybackBinding, TvPlayback
         /** Emby playlist: server id, item ids and [EXTRA_NAMES]; [EXTRA_ITEM_ID] is the item to start. */
         const val EXTRA_EMBY_SERVER_ID = "emby_server_id"
         const val EXTRA_EMBY_ITEM_IDS = "emby_item_ids"
+        const val EXTRA_SMB_HOST = "smb_play_host"
+        const val EXTRA_SMB_SHARE = "smb_play_share"
+        const val EXTRA_SMB_PATH = "smb_play_path"
         /** With [EXTRA_HISTORY_ID] and [EXTRA_ITEM_ID]: position in ms to continue that item from. */
         const val EXTRA_START_MS = "source_start_ms"
     }
@@ -73,6 +79,23 @@ class TvPlaybackActivity : BaseMviActivity<ActivityTvPlaybackBinding, TvPlayback
             val sources = urls.mapIndexed { i, url -> ImportedSource(url, names.getOrNull(i) ?: url, url,
                 SourceKind.entries.firstOrNull { it.name == kinds.getOrNull(i) } ?: SourceKind.UNKNOWN) }
             val initial = session?.state?.value?.result?.items ?: sources
+            val smbHost = intent.getStringExtra(EXTRA_SMB_HOST)
+            if (smbHost != null) {
+                val share = intent.getStringExtra(EXTRA_SMB_SHARE).orEmpty()
+                val path = intent.getStringExtra(EXTRA_SMB_PATH).orEmpty()
+                val files = if (share.isBlank() || path.isBlank()) emptyList() else
+                    listOf(ImportedSource(path, path.substringAfterLast('/'), "", SourceKind.MEDIA))
+                return@viewModelFactory TvPlaybackViewModel(applicationContext,
+                    SourceRepository(network.service(GithubSourceService::class.java)), network, files, false,
+                    settings = app.playerSettings, smbResolver = { item ->
+                        val folder = item.id.substringBeforeLast('/', "")
+                        // A successful directory read saved the identity for that exact directory.
+                        val login = app.smbCredentials.exact(smbHost, share, folder)
+                            ?: throw IOException("SMB directory identity unavailable")
+                        SmbMediaSource(smbHost, share, item.id,
+                            SmbCredentials(login.username, login.password, login.domain))
+                    })
+            }
             val embyServerId = intent.getStringExtra(EXTRA_EMBY_SERVER_ID)
             if (embyServerId != null) {
                 // Emby items carry no URL here; the server is asked for a stream when each one starts.

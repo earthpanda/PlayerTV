@@ -42,7 +42,7 @@ class SmbAutomationActivity : ComponentActivity(), SurfaceHolder.Callback {
             finish()
             return
         }
-        val view = SurfaceView(this)
+        val view = SurfaceView(this).apply { keepScreenOn = true }
         setContentView(view)
         view.holder.addCallback(this)
         lifecycleScope.launch(Dispatchers.IO) {
@@ -85,11 +85,15 @@ class SmbAutomationActivity : ComponentActivity(), SurfaceHolder.Callback {
         val file = config.optString("file")
         val networkUrl = config.optString("networkUrl")
         val localSample = config.optBoolean("localSample")
+        val localFile = config.optString("localFile", "smb-scenario-sample.mp4")
+        require(localFile.matches(Regex("[a-zA-Z0-9._-]+")) && localFile !in listOf(".", ".."))
+        val subtitleTrack = config.optInt("subtitleTrack", -1)
+        val expectText = config.optBoolean("expectText")
         val expectDisconnect = config.optBoolean("expectDisconnect")
         val usesSmb = networkUrl.isEmpty() && !localSample
         val auth = SmbCredentials(config.optString("user"), config.optString("password"))
         val rounds = config.optInt("rounds", 3).coerceIn(1, 50)
-        val playSeconds = config.optInt("playSeconds", 3).coerceIn(1, 30)
+        val playSeconds = config.optInt("playSeconds", 3).coerceIn(1, 60)
         stage = "surface"
         val holder = withTimeout(10_000) { surfaceReady.await() }
         repeat(rounds) { index ->
@@ -108,9 +112,10 @@ class SmbAutomationActivity : ComponentActivity(), SurfaceHolder.Callback {
                 val player = AndroidPlayer.create(this)
                 try {
                     player.setSurface(holder.surface)
-                    val options = PlaybackOptions(playWhenReady = true)
+                    val options = PlaybackOptions(playWhenReady = true,
+                        startPositionMs = config.optLong("startPositionMs", 0).coerceAtLeast(0))
                     val command = when {
-                        localSample -> ParcelFileDescriptor.open(File(cacheDir, "smb-scenario-sample.mp4"),
+                        localSample -> ParcelFileDescriptor.open(File(cacheDir, localFile),
                             ParcelFileDescriptor.MODE_READ_ONLY).use { player.load(it, options) }
                         usesSmb -> player.loadSmb(SmbMediaSource(host, share, "$folder/$file", auth), options)
                         else -> player.loadNetwork(networkUrl, options)
@@ -122,6 +127,31 @@ class SmbAutomationActivity : ComponentActivity(), SurfaceHolder.Callback {
                         it.generation == generation && (it.phase == PlaybackPhase.PLAYING || it.phase == PlaybackPhase.FAILED)
                     } }
                     check(first.phase == PlaybackPhase.PLAYING) { "play failed" }
+                    if (config.optBoolean("capture") && subtitleTrack < 0) {
+                        withContext(Dispatchers.IO) {
+                            output.println(JSONObject().put("round", index + 1).put("result", "playing")
+                                .put("positionMs", first.positionMs))
+                        }
+                    }
+                    if (subtitleTrack >= 0) {
+                        stage = "select-subtitle"
+                        val available = withTimeout(10_000) { player.state.first {
+                            it.generation == generation && (it.subtitleTracks.size > subtitleTrack ||
+                                it.phase == PlaybackPhase.FAILED)
+                        } }
+                        check(available.phase != PlaybackPhase.FAILED)
+                        check(player.selectSubtitleTrack(available.subtitleTracks[subtitleTrack]) is CommandResult.Accepted)
+                        val selected = withTimeout(10_000) { player.state.first {
+                            it.generation == generation && (it.selectedSubtitleTrackIndex == subtitleTrack ||
+                                it.phase == PlaybackPhase.FAILED)
+                        } }
+                        check(selected.phase != PlaybackPhase.FAILED)
+                        withContext(Dispatchers.IO) {
+                            output.println(JSONObject().put("round", index + 1).put("result", "subtitle-selected")
+                                .put("index", subtitleTrack).put("tracks", selected.subtitleTracks.size)
+                                .put("positionMs", selected.positionMs))
+                        }
+                    }
                     if (expectDisconnect) {
                         stage = "disconnect"
                         withContext(Dispatchers.IO) {
@@ -132,6 +162,12 @@ class SmbAutomationActivity : ComponentActivity(), SurfaceHolder.Callback {
                         } }
                         result = JSONObject().put("round", index + 1).put("result", "disconnect-ok").put("dialect", dialect)
                     } else {
+                        if (expectText) {
+                            stage = "text-subtitle"
+                            withTimeout(12_000) { player.state.first {
+                                it.generation == generation && it.subtitleCue?.text == "Text subtitle regression"
+                            } }
+                        }
                         delay(playSeconds * 1000L)
                         val after = player.state.value
                         check(after.generation == generation && after.phase != PlaybackPhase.FAILED)
@@ -154,6 +190,7 @@ class SmbAutomationActivity : ComponentActivity(), SurfaceHolder.Callback {
                         result = JSONObject().put("round", index + 1)
                             .put("result", if (progressMs >= playSeconds * 700L) "ok" else "slow")
                             .put("dialect", dialect).put("progressMs", progressMs)
+                            .put("positionMs", after.positionMs).put("subtitleTracks", after.subtitleTracks.size)
                             .put("processedFrames", after.processedVideoFrames).put("droppedFrames", after.droppedVideoFrames)
                             .put("seekTargetMs", target).put("seekPositionMs", sought.positionMs)
                     }

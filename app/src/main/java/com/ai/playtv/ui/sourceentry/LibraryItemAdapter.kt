@@ -25,6 +25,7 @@ internal const val LIBRARY_TILE_WIDTH_PT = 300
 class LibraryItemAdapter(private val covers: LibraryCoverLoader, private val category: LibraryCategory, private val kicker: String,
     private val requestDetails: () -> Unit, private val awaitIdle: suspend () -> Unit,
     private val animateFocus: () -> Boolean,
+    private val titleOnly: Boolean = false,
     private val onSelect: (LibraryItemRow) -> Unit) :
     ListAdapter<LibraryItemRow, LibraryItemAdapter.Holder>(DIFF) {
     class Holder(val binding: ItemLibraryItemBinding) : RecyclerView.ViewHolder(binding.root) {
@@ -84,9 +85,10 @@ class LibraryItemAdapter(private val covers: LibraryCoverLoader, private val cat
         val width = LIBRARY_TILE_WIDTH_PT.pt
         val height = (LIBRARY_TILE_WIDTH_PT * 9f / 16f).pt.toInt().coerceAtLeast(1)
         val view = holder.binding.itemImage
-        holder.cover = when (category) {
-            LibraryCategory.LIVE -> covers.bindChannel(view, item, width, height, awaitIdle)
-            LibraryCategory.SERIES -> covers.bindSeries(view, item, kicker, width, height, awaitIdle)
+        holder.cover = when {
+            titleOnly -> covers.bindTitle(view, item.name, kicker, width, height, awaitIdle)
+            category == LibraryCategory.LIVE -> covers.bindChannel(view, item, width, height, awaitIdle)
+            category == LibraryCategory.SERIES -> covers.bindSeries(view, item, kicker, width, height, awaitIdle)
             else -> covers.bind(view, item, kicker, width, height, awaitIdle)
         }
         return true

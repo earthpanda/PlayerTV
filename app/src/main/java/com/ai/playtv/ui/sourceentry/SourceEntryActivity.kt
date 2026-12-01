@@ -8,13 +8,15 @@ import android.os.Bundle
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
+import android.view.ViewTreeObserver
 import android.widget.ArrayAdapter
+import android.widget.EditText
 import androidx.lifecycle.ViewModelProvider
 import androidx.activity.OnBackPressedCallback
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.core.widget.doAfterTextChanged
 import com.ai.playtv.R
-import com.ai.playtv.BuildConfig
 import com.ai.playtv.SourcePreviewApplication
 import com.ai.playtv.base.ui.loading.OperationLoadingController
 import com.ai.playtv.base.ui.KeyboardController
@@ -28,6 +30,8 @@ import com.ai.playtv.service.homecontent.HomeContentActions
 import com.ai.playtv.service.homecontent.HomeContentLibrary
 import com.ai.playtv.ui.BaseMviActivity
 import com.ai.playtv.ui.embybrowse.EmbyBrowseActivity
+import com.ai.playtv.ui.smb.SmbLibraryActivity
+import com.ai.playtv.ui.smb.smbErrorMessage
 import com.ai.playtv.ui.sourcebrowse.SourceBrowseActivity
 import com.ai.playtv.ui.tvplayback.TvPlaybackActivity
 import com.ai.playtv.ui.sourcesearch.SourceSearchActivity
@@ -39,12 +43,12 @@ import com.google.zxing.qrcode.QRCodeWriter
  * Debug home: top tabs "片库" (library) and "添加来源" (add source), plus search.
  * See docs/feature/source-library.md. The library shows a "by source" row and automatic
  * category shelves; the add-source page takes a repository link (typed, or sent from a phone over
- * the LAN) or an Emby server. The LAN receiver runs only while the repository-link form is visible.
+ * the LAN) or an Emby or SMB server. The LAN receiver runs only while the repository-link form is visible.
  */
 class SourceEntryActivity : BaseMviActivity<ActivitySourceEntryBinding, SourceEntryState, SourceEntryEvent,
     SourceEntryEffect, SourceEntryViewModel>(ActivitySourceEntryBinding::inflate) {
     private enum class HomeTab { LIBRARY, ADD }
-    private enum class AddKind { REPOSITORY, EMBY }
+    private enum class AddKind { REPOSITORY, EMBY, SMB }
     private companion object {
         const val SAVED_TAB = "source_home_tab"
         const val SAVED_KIND = "source_home_add_kind"
@@ -55,12 +59,24 @@ class SourceEntryActivity : BaseMviActivity<ActivitySourceEntryBinding, SourceEn
     override fun createViewModelFactory(): ViewModelProvider.Factory = viewModelFactory(viewModelClass) {
         val app = application as SourcePreviewApplication
         SourceEntryViewModel(app.discoveryOwner, app.sourceHistory, app.embyServers, app.embyRepository,
-            HomeContentLibrary(app.sourceHistory, app.playbackProgress), app.playbackProgress)
+            HomeContentLibrary(app.sourceHistory, app.playbackProgress), app.playbackProgress,
+            app.smbServers, app.smbCredentials, applicationContext)
     }
     private lateinit var loading: OperationLoadingController
     private lateinit var messages: MessageController
     private lateinit var keyboard: KeyboardController
-    private var imeVisible = false
+    private var serverKeyboards = emptyMap<EditText, KeyboardController>()
+    private val serverFieldFocus = ViewTreeObserver.OnGlobalFocusChangeListener { previous, focused ->
+        val field = focused as? EditText
+        val next = field?.let(serverKeyboards::get)
+        if (next != null && field?.text.isNullOrEmpty()) {
+            next.showAfterLayout(requestFocus = false)
+        } else {
+            (previous as? EditText)?.let(serverKeyboards::get)?.hide()
+        }
+    }
+    private val imeVisible: Boolean
+        get() = ViewCompat.getRootWindowInsets(binding.root)?.isVisible(WindowInsetsCompat.Type.ime()) == true
     private var handledKey: Int? = null
     private var selectedTab = HomeTab.LIBRARY
     private var addKind = AddKind.REPOSITORY
@@ -75,12 +91,15 @@ class SourceEntryActivity : BaseMviActivity<ActivitySourceEntryBinding, SourceEn
     private var renderedQrUrl: String? = null
     /** The local HTTP address the form is waiting to have confirmed; editing the address resets it. */
     private var embyConfirmFor: String? = null
+    private var clearSmbPasswordOnSuccess = false
     private val lanPage: String by lazy { assets.open("lan_source_form.html").bufferedReader().use { it.readText() } }
     private val sourceAdapter = SourceHistoryAdapter(
         onSelect = { card ->
             when (card) {
                 is LibrarySourceCard.Repository -> viewModel.onEvent(SourceEntryEvent.OpenHistory(card.row.id))
                 is LibrarySourceCard.Emby -> viewModel.onEvent(SourceEntryEvent.OpenEmby(card.row.id))
+                is LibrarySourceCard.SmbServer -> viewModel.onEvent(SourceEntryEvent.OpenSmb(card.host))
+                is LibrarySourceCard.SmbFolder -> Unit
             }
         },
         onFocused = { lastSourceFocus = it },
@@ -90,15 +109,15 @@ class SourceEntryActivity : BaseMviActivity<ActivitySourceEntryBinding, SourceEn
     private lateinit var repositoryAdapter: ArrayAdapter<String>
     private var repositorySuggestions = emptyList<String>()
     /**
-     * Back on the home page (merged from the remote "refine back navigation" change, adapted to the
-     * top-tab layout): close the address suggestions, then the keyboard; from the content move focus
-     * to the current tab; on the top bar leave the page as usual.
+     * Back first closes suggestions or the keyboard. From a form field it returns to the selected
+     * source option, then from the content to the current top tab.
      */
     private val homeBack = object : OnBackPressedCallback(true) {
         override fun handleOnBackPressed() {
             when {
                 binding.sourceUrl.isPopupShowing -> binding.sourceUrl.dismissDropDown()
-                imeVisible -> keyboard.hide()
+                imeVisible -> ((currentFocus as? EditText)?.let(serverKeyboards::get) ?: keyboard).hide()
+                isAddInput(currentFocus) -> currentAddKindView().requestFocus()
                 topBarHasFocus() -> {
                     isEnabled = false
                     try { onBackPressedDispatcher.onBackPressed() } finally { isEnabled = true }
@@ -110,7 +129,7 @@ class SourceEntryActivity : BaseMviActivity<ActivitySourceEntryBinding, SourceEn
 
     override fun onCreate(savedInstanceState: Bundle?) {
         selectedTab = if (savedInstanceState?.getString(SAVED_TAB) == HomeTab.ADD.name) HomeTab.ADD else HomeTab.LIBRARY
-        addKind = if (savedInstanceState?.getString(SAVED_KIND) == AddKind.EMBY.name) AddKind.EMBY else AddKind.REPOSITORY
+        addKind = AddKind.entries.firstOrNull { it.name == savedInstanceState?.getString(SAVED_KIND) } ?: AddKind.REPOSITORY
         lastSourceFocus = savedInstanceState?.getString(SAVED_SOURCE_FOCUS)
         super.onCreate(savedInstanceState)
         if (savedInstanceState == null && !openSharedSource(intent)) openHomeContentAction(intent)
@@ -173,11 +192,6 @@ class SourceEntryActivity : BaseMviActivity<ActivitySourceEntryBinding, SourceEn
             if (!focused) keyboard.hide()
         }
         binding.sourceUrl.setOnClickListener { keyboard.showAfterLayout(requestFocus = false) }
-        // The IME may consume Back itself; observe its insets without replacing the root's system-bar listener.
-        ViewCompat.setOnApplyWindowInsetsListener(binding.sourceUrl) { _, insets ->
-            imeVisible = insets.isVisible(WindowInsetsCompat.Type.ime())
-            insets
-        }
         shelves = LibraryCategory.values().associateWith { category ->
             val kicker = getString(when (category) {
                 LibraryCategory.MOVIE -> R.string.s_cover_kicker_movie
@@ -200,25 +214,45 @@ class SourceEntryActivity : BaseMviActivity<ActivitySourceEntryBinding, SourceEn
         binding.historyTab.setOnFocusChangeListener { _, focused -> if (focused && !updatingTab) selectTab(HomeTab.LIBRARY) }
         binding.sourceTab.setOnFocusChangeListener { _, focused -> if (focused && !updatingTab) selectTab(HomeTab.ADD) }
         binding.historyTab.setOnClickListener { selectTab(HomeTab.LIBRARY); binding.historyTab.requestFocusFromTouch() }
-        binding.sourceTab.setOnClickListener { selectTab(HomeTab.ADD); binding.sourceTab.requestFocusFromTouch() }
+        binding.sourceTab.setOnClickListener { selectTab(HomeTab.ADD); focusRepositoryKind() }
         binding.searchTab.setOnClickListener { startActivity(Intent(this, SourceSearchActivity::class.java)) }
-        binding.addSource.setOnClickListener { selectTab(HomeTab.ADD); focusAddKind() }
+        binding.addSource.setOnClickListener { selectTab(HomeTab.ADD); focusRepositoryKind() }
         binding.kindRepo.setOnFocusChangeListener { _, focused -> if (focused) selectKind(AddKind.REPOSITORY) }
         binding.kindEmby.setOnFocusChangeListener { _, focused -> if (focused) selectKind(AddKind.EMBY) }
         binding.kindRepo.setOnClickListener { selectKind(AddKind.REPOSITORY); keyboard.showAfterLayout(requestFocus = true) }
-        binding.kindEmby.setOnClickListener { selectKind(AddKind.EMBY); binding.embyAddress.requestFocus() }
-        if (BuildConfig.SMB_TEST) {
-            binding.kindSmbTest.visibility = View.VISIBLE
-            binding.kindSmbTest.setOnClickListener {
-                startActivity(Intent().setClassName(this, "com.ai.playtv.ui.test.smb.SmbBrowserActivity"))
-            }
+        binding.kindEmby.setOnClickListener { selectKind(AddKind.EMBY); binding.embySection.serverAddress.requestFocus() }
+        binding.kindSmb.setOnFocusChangeListener { _, focused -> if (focused) selectKind(AddKind.SMB) }
+        binding.kindSmb.setOnClickListener {
+            selectKind(AddKind.SMB)
+            binding.smbSection.serverAddress.requestFocus()
+        }
+        val smb = binding.smbSection
+        // The shared forms have the same field IDs. Exclude SMB drafts and passwords from view state.
+        smb.root.setSaveFromParentEnabled(false)
+        smb.serverAddress.setHint(R.string.s_smb_address)
+        smb.serverUser.setHint(R.string.s_smb_user_optional)
+        smb.serverPassword.setHint(R.string.s_smb_password_optional)
+        val emby = binding.embySection
+        serverKeyboards = listOf(emby.serverAddress, emby.serverUser, emby.serverPassword,
+            smb.serverAddress, smb.serverUser, smb.serverPassword).associateWith(::KeyboardController)
+        serverKeyboards.forEach { (field, controller) ->
+            field.setOnClickListener { controller.showAfterLayout(requestFocus = false) }
+        }
+        binding.root.viewTreeObserver.addOnGlobalFocusChangeListener(serverFieldFocus)
+        // A response can arrive after the user has started editing the next password.
+        smb.serverPassword.doAfterTextChanged { clearSmbPasswordOnSuccess = false }
+        smb.serverConnect.setOnClickListener {
+            if (viewModel.uiState.value.smb.connecting) return@setOnClickListener
+            clearSmbPasswordOnSuccess = true
+            viewModel.onEvent(SourceEntryEvent.ConnectSmb(
+                smb.serverAddress.text.toString(), smb.serverUser.text.toString(), smb.serverPassword.text.toString()))
         }
         binding.submit.setOnClickListener { viewModel.onEvent(SourceEntryEvent.Submit(binding.sourceUrl.text.toString())) }
         binding.lanRetry.setOnClickListener { updateLanReceiver(restart = true) }
-        binding.embyConnect.setOnClickListener {
-            val address = binding.embyAddress.text.toString()
-            viewModel.onEvent(SourceEntryEvent.ConnectEmby(address, binding.embyUser.text.toString(),
-                binding.embyPassword.text.toString(), confirmedLocalHttp = embyConfirmFor == address.trim()))
+        binding.embySection.serverConnect.setOnClickListener {
+            val address = binding.embySection.serverAddress.text.toString()
+            viewModel.onEvent(SourceEntryEvent.ConnectEmby(address, binding.embySection.serverUser.text.toString(),
+                binding.embySection.serverPassword.text.toString(), confirmedLocalHttp = embyConfirmFor == address.trim()))
         }
         selectKind(addKind)
         selectTab(selectedTab)
@@ -234,6 +268,7 @@ class SourceEntryActivity : BaseMviActivity<ActivitySourceEntryBinding, SourceEn
 
     override fun onPause() {
         resumed = false
+        (currentFocus as? EditText)?.let(serverKeyboards::get)?.hide()
         libraryRows.setActive(false)
         updateLanReceiver()
         super.onPause()
@@ -253,8 +288,8 @@ class SourceEntryActivity : BaseMviActivity<ActivitySourceEntryBinding, SourceEn
         }
         if (event.action != KeyEvent.ACTION_DOWN || binding.sourceUrl.isPopupShowing) return super.dispatchKeyEvent(event)
         val current = currentFocus
-        if (current === binding.sourceUrl && imeVisible) return super.dispatchKeyEvent(event)
-        // Top bar: tabs and search sit in one row; Down enters the selected tab's content.
+        if (isAddInput(current) && imeVisible) return super.dispatchKeyEvent(event)
+        // Up from a tab reaches search. Down from search returns to the active tab.
         if (current === binding.historyTab || current === binding.sourceTab || current === binding.searchTab) {
             val target: View? = when (event.keyCode) {
                 KeyEvent.KEYCODE_DPAD_LEFT -> when (current) {
@@ -267,8 +302,8 @@ class SourceEntryActivity : BaseMviActivity<ActivitySourceEntryBinding, SourceEn
                     binding.sourceTab -> binding.searchTab
                     else -> current
                 }
-                KeyEvent.KEYCODE_DPAD_UP -> current
-                KeyEvent.KEYCODE_DPAD_DOWN -> null
+                KeyEvent.KEYCODE_DPAD_UP -> binding.searchTab
+                KeyEvent.KEYCODE_DPAD_DOWN -> if (current === binding.searchTab) currentTabView() else null
                 KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER ->
                     if (current === binding.searchTab) return super.dispatchKeyEvent(event) else null
                 else -> return super.dispatchKeyEvent(event)
@@ -278,10 +313,17 @@ class SourceEntryActivity : BaseMviActivity<ActivitySourceEntryBinding, SourceEn
             }
             handledKey = event.keyCode
             return true
-        } else if (isInside(current, binding.content) && event.keyCode == KeyEvent.KEYCODE_DPAD_UP && returnsToTabs(current)) {
-            if (event.repeatCount == 0) currentTabView().requestFocus()
-            handledKey = event.keyCode
-            return true
+        } else if (event.keyCode == KeyEvent.KEYCODE_DPAD_UP && isInside(current, binding.content)) {
+            val target = when {
+                selectedTab == HomeTab.ADD && current === firstAddInput() -> currentAddKindView()
+                returnsToTabs(current) -> currentTabView()
+                else -> null
+            }
+            if (target != null) {
+                if (event.repeatCount == 0) target.requestFocus()
+                handledKey = event.keyCode
+                return true
+            }
         }
         return super.dispatchKeyEvent(event)
     }
@@ -311,7 +353,9 @@ class SourceEntryActivity : BaseMviActivity<ActivitySourceEntryBinding, SourceEn
         binding.kindRepo.isSelected = kind == AddKind.REPOSITORY
         binding.kindEmby.isSelected = kind == AddKind.EMBY
         binding.repoSection.visibility = if (kind == AddKind.REPOSITORY) View.VISIBLE else View.GONE
-        binding.embySection.visibility = if (kind == AddKind.EMBY) View.VISIBLE else View.GONE
+        binding.kindSmb.isSelected = kind == AddKind.SMB
+        binding.embySection.root.visibility = if (kind == AddKind.EMBY) View.VISIBLE else View.GONE
+        binding.smbSection.root.visibility = if (kind == AddKind.SMB) View.VISIBLE else View.GONE
         updateLanReceiver()
     }
 
@@ -329,11 +373,30 @@ class SourceEntryActivity : BaseMviActivity<ActivitySourceEntryBinding, SourceEn
 
     private fun currentTabView(): View = if (selectedTab == HomeTab.LIBRARY) binding.historyTab else binding.sourceTab
 
-    private fun focusAddKind() { (if (addKind == AddKind.EMBY) binding.kindEmby else binding.kindRepo).requestFocus() }
+    private fun currentAddKindView(): View = when (addKind) {
+        AddKind.REPOSITORY -> binding.kindRepo
+        AddKind.EMBY -> binding.kindEmby
+        AddKind.SMB -> binding.kindSmb
+    }
+
+    private fun firstAddInput(): EditText = when (addKind) {
+        AddKind.REPOSITORY -> binding.sourceUrl
+        AddKind.EMBY -> binding.embySection.serverAddress
+        AddKind.SMB -> binding.smbSection.serverAddress
+    }
+
+    private fun isAddInput(view: View?): Boolean = selectedTab == HomeTab.ADD &&
+        (view === binding.sourceUrl || (view is EditText && view in serverKeyboards))
+
+    private fun focusRepositoryKind() {
+        selectKind(AddKind.REPOSITORY)
+        // The remote and touch entry points land on the same option.
+        if (!binding.kindRepo.requestFocus()) binding.kindRepo.requestFocusFromTouch()
+    }
 
     private fun enterSelectedTab() {
         when {
-            selectedTab == HomeTab.ADD -> focusAddKind()
+            selectedTab == HomeTab.ADD -> focusRepositoryKind()
             binding.historyEmpty.visibility == View.VISIBLE -> binding.addSource.requestFocus()
             libraryRows.currentList.isNotEmpty() -> {
                 binding.libraryList.setSelectedPosition(0)
@@ -356,7 +419,7 @@ class SourceEntryActivity : BaseMviActivity<ActivitySourceEntryBinding, SourceEn
     /** Up from the content's top edge goes back to the tabs. */
     private fun returnsToTabs(view: View?): Boolean = when {
         view == null -> false
-        view === binding.kindRepo || view === binding.kindEmby || view === binding.kindSmbTest || view === binding.addSource -> true
+        view === binding.kindRepo || view === binding.kindEmby || view === binding.kindSmb || view === binding.addSource -> true
         selectedTab == HomeTab.LIBRARY ->
             binding.libraryList.findContainingViewHolder(view)?.bindingAdapterPosition == 0
         else -> false
@@ -388,7 +451,8 @@ class SourceEntryActivity : BaseMviActivity<ActivitySourceEntryBinding, SourceEn
     }
 
     override fun onDestroy() {
-        ViewCompat.setOnApplyWindowInsetsListener(binding.sourceUrl, null)
+        binding.root.viewTreeObserver.removeOnGlobalFocusChangeListener(serverFieldFocus)
+        serverKeyboards.values.forEach(KeyboardController::close)
         binding.sourceUrl.dismissDropDown()
         if (::keyboard.isInitialized) keyboard.close()
         binding.libraryList.adapter = null
@@ -405,6 +469,7 @@ class SourceEntryActivity : BaseMviActivity<ActivitySourceEntryBinding, SourceEn
         renderLibrary(state)
         renderLan(state)
         renderEmby(state.emby)
+        renderSmb(state.smb)
         loading.render(state.loadingId, getString(R.string.s_tv_import_loading), true) { viewModel.onEvent(SourceEntryEvent.Cancel(it)) }
         binding.status.text = when (state.error) {
             "EMPTY" -> getString(R.string.s_tv_import_empty)
@@ -425,7 +490,11 @@ class SourceEntryActivity : BaseMviActivity<ActivitySourceEntryBinding, SourceEn
         if (state.historyLoading) binding.historyLoading.showLoading(getString(R.string.s_tv_history_loading))
         else binding.historyLoading.hide()
         if (state.historyLoading) return
-        val cards = state.history.map { LibrarySourceCard.Repository(it) } + state.embyServers.map { LibrarySourceCard.Emby(it) }
+        val cards = buildList {
+            state.history.forEach { add(LibrarySourceCard.Repository(it)) }
+            state.embyServers.forEach { add(LibrarySourceCard.Emby(it)) }
+            state.smbServers.forEach { add(LibrarySourceCard.SmbServer(it)) }
+        }
         val firstKey = cards.firstOrNull()?.key
         if (requestedCards != cards) {
             requestedCards = cards
@@ -486,14 +555,14 @@ class SourceEntryActivity : BaseMviActivity<ActivitySourceEntryBinding, SourceEn
         embyConfirmFor = form.confirmHttpFor
         // Stay enabled while connecting: disabling the focused button would drop focus to the top bar.
         // The ViewModel ignores repeated presses until the attempt finishes.
-        binding.embyConnect.alpha = if (form.connecting) 0.6f else 1f
-        binding.embyConnect.setText(when {
+        binding.embySection.serverConnect.alpha = if (form.connecting) 0.6f else 1f
+        binding.embySection.serverConnect.setText(when {
             form.connecting -> R.string.s_emby_connecting
             form.confirmHttpFor != null -> R.string.s_emby_connect_http
             else -> R.string.s_emby_connect
         })
-        binding.embyStatus.setTextColor(getColor(if (form.connectedName != null) R.color.tv_preview_positive else R.color.tv_preview_error))
-        binding.embyStatus.text = when {
+        binding.embySection.serverStatus.setTextColor(getColor(if (form.connectedName != null) R.color.tv_preview_positive else R.color.tv_preview_error))
+        binding.embySection.serverStatus.text = when {
             form.connectedName != null -> getString(R.string.s_emby_connected, form.connectedName)
             form.error == "REQUIRED" -> getString(R.string.s_emby_error_required)
             form.error == "INVALID_ADDRESS" -> getString(R.string.s_emby_error_address)
@@ -503,6 +572,23 @@ class SourceEntryActivity : BaseMviActivity<ActivitySourceEntryBinding, SourceEn
             form.error == "CREDENTIALS" -> getString(R.string.s_emby_error_credentials)
             form.error == "STORAGE" -> getString(R.string.s_emby_error_storage)
             form.error != null -> getString(R.string.s_emby_error_response)
+            else -> ""
+        }
+    }
+
+    private fun renderSmb(form: SmbFormState) {
+        val formView = binding.smbSection
+        if (!form.connecting && clearSmbPasswordOnSuccess) {
+            clearSmbPasswordOnSuccess = false
+            if (form.connectedHost != null) formView.serverPassword.text.clear()
+        }
+        formView.serverConnect.alpha = if (form.connecting) 0.6f else 1f
+        formView.serverConnect.setText(if (form.connecting) R.string.s_emby_connecting else R.string.s_emby_connect)
+        formView.serverStatus.setTextColor(getColor(
+            if (form.connectedHost != null) R.color.tv_preview_positive else R.color.tv_preview_error))
+        formView.serverStatus.text = when {
+            form.connectedHost != null -> getString(R.string.s_smb_connected, form.connectedHost)
+            form.error != null -> getString(smbErrorMessage(form.error.orEmpty()))
             else -> ""
         }
     }
@@ -531,6 +617,8 @@ class SourceEntryActivity : BaseMviActivity<ActivitySourceEntryBinding, SourceEn
                 binding.sourceUrl.setText(effect.url)
                 messages.show(getString(R.string.s_add_received))
             }
+            is SourceEntryEffect.OpenSmb -> startActivity(Intent(this, SmbLibraryActivity::class.java)
+                .putExtra(SmbLibraryActivity.EXTRA_HOST, effect.host))
             is SourceEntryEffect.OpenEmby -> startActivity(Intent(this, EmbyBrowseActivity::class.java)
                 .putExtra(EmbyBrowseActivity.EXTRA_SERVER_ID, effect.id))
         }

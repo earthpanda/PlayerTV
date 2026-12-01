@@ -43,6 +43,7 @@
 | OperationLoadingController | base/src/main/java/com/ai/playtv/base/ui/loading；项目外观通过 app 的 `createOperationLoadingController` 注入；SourceEntryActivity 的解析操作 | Main 线程 render 操作 ID；宿主停止时隐藏、销毁时关闭；可取消操作通过返回键回调给 ViewModel，不显示取消按钮；base 默认样式仍供未注入的调用使用；最新外观未构建及功能验收 |
 | MessageController / ConfirmationController | base/src/main/java/com/ai/playtv/base/ui/message、dialog | MessageController 已用于 debug 来源入口与播放页的 HTTP 403 提示；ConfirmationController 暂无本项目业务调用，设备验收待完成 |
 | AndroidX ListAdapter | ui/test/sample/SampleAdapter.kt、item_sample.xml | 技术示例，正式列表按业务定义 Adapter，不复制数据模型或引入 MultiType |
+| 片库横向行和卡片 | `LibraryRowsAdapter`、`SourceHistoryAdapter`、`LibraryItemAdapter`，首页片库及 SMB 目录页使用 | 共用来源和影片卡片布局、焦点与滚动绑定。SMB 文件夹按来源卡片渲染，影片采用剧集卡片及仅内存的标题封面。SMB 设备验收待完成 |
 | DiagnosticLog | base/diagnostics；MVI、网络/图片失败和文件清理调用 | 默认 WARN/ERROR，结构化标量，不输出原始消息/URL/body，不上传 |
 | AppDirectories / AtomicFileStore / UriAccess | base/storage；base/src/debug/example/FoundationUsageExamples 调用 | 路径解析及 Uri 授权是挂起方法，IO 执行；流式限额、新文件原子提交及本任务临时清理；无跨进程写保证 |
 | KeyboardController / SystemBarInsets | base/ui；BaseActivity 和 debug 示例调用 | 宿主关闭待执行任务；系统栏逐边消费、首次 padding，编辑页可显式 includeIme=true |
@@ -59,15 +60,15 @@
 
 - `network`：已接入模板公共源码及依赖，debug 地址解析实际使用；运行验证见功能 Spec。
 - `image`：已接入 Glide 和统一绑定入口；片库、搜索、来源浏览及媒体服务器封面使用，运行验证见功能 Spec。
-
-
-
+- `sse`：未启用，不生成其源码或 SDK 依赖。
+- `websocket`：未启用，不生成其源码或 SDK 依赖。
+- `permissions`：未启用，不生成其源码或 SDK 依赖。
 - `feedback`：已接入 base 公共源码与资源，地址输入页使用操作 Loading；未引入模板演练页。
+- `mmkv`：未启用，不生成其源码或 SDK 依赖。
+- `preferences`：未启用，不生成其源码或 SDK 依赖。
+- `room`：未启用，不生成其源码或 SDK 依赖。
+- `reminders`：未启用，不生成其源码或 SDK 依赖。
 
-
-
-
-
-需要时先按数据库与同步规则补齐能力。
+本项目未启用 room，没有 Room SDK、数据库工厂或同步器源码。需要时先按数据库与同步规则补齐能力。
 
 本项目未启用 reminders，未生成提醒平台入口及对应权限声明。

@@ -20,6 +20,7 @@
         <activity android:name=".ui.sourcesearch.SourceSearchActivity" android:exported="false" android:screenOrientation="landscape" />
         <activity android:name=".ui.embybrowse.EmbyBrowseActivity" android:exported="false" android:screenOrientation="landscape" />
         <activity android:name=".ui.sourcebrowse.SourceBrowseActivity" android:exported="false" android:screenOrientation="landscape" />
+        <activity android:name=".ui.smb.SmbLibraryActivity" android:exported="false" android:screenOrientation="landscape" />
         <activity android:name=".ui.sourceentry.ShareSourceImportActivity" android:exported="false"
             android:excludeFromRecents="true" android:theme="@android:style/Theme.NoDisplay" />
         <activity android:name=".ui.sourceentry.SourceEntryActivity" android:exported="false" android:screenOrientation="landscape" />

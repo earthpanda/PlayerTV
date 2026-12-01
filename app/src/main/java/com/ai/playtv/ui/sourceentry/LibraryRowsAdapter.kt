@@ -27,6 +27,9 @@ sealed interface LibraryRow {
 class LibraryRowsAdapter(
     private val sources: SourceHistoryAdapter,
     private val categories: Map<LibraryCategory, LibraryItemAdapter>,
+    private val sourceTitle: Int = R.string.s_library_by_source,
+    private val seriesTitle: Int = R.string.s_library_series,
+    private val showSourceCount: Boolean = true,
 ) : ListAdapter<LibraryRow, LibraryRowsAdapter.Holder>(DIFF) {
     class Holder(val binding: ViewLibraryShelfBinding) : RecyclerView.ViewHolder(binding.root) {
         var rowKey: String? = null
@@ -195,15 +198,15 @@ class LibraryRowsAdapter(
         if (rowParams.height != height) { rowParams.height = height; binding.shelfRow.layoutParams = rowParams }
         binding.shelfRow.setPaddingRelative(16.pt, (if (source) 16 else 12).pt, 0, 8.pt)
         binding.shelfTitle.setText(when (row) {
-            is LibraryRow.Sources -> R.string.s_library_by_source
+            is LibraryRow.Sources -> sourceTitle
             is LibraryRow.Category -> when (row.category) {
                 LibraryCategory.MOVIE -> R.string.s_library_movie
-                LibraryCategory.SERIES -> R.string.s_library_series
+                LibraryCategory.SERIES -> seriesTitle
                 LibraryCategory.LIVE -> R.string.s_library_live
                 LibraryCategory.OTHER -> R.string.s_library_other
             }
         })
-        binding.shelfCount.text = if (row is LibraryRow.Sources)
+        binding.shelfCount.text = if (row is LibraryRow.Sources && showSourceCount)
             binding.root.resources.getQuantityString(R.plurals.s_library_count, row.count, row.count) else ""
         requestDetails()
     }

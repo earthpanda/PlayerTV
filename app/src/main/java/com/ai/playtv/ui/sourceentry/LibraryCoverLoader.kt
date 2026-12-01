@@ -83,6 +83,18 @@ class LibraryCoverLoader(private val covers: LibraryCoverRepository, private val
         showTitle(view, art, options)
     }
 
+    /** Uses episode title art for private file names and keeps the result in page memory. */
+    fun bindTitle(view: ImageView, name: String, kicker: String, width: Int, height: Int,
+        awaitIdle: suspend () -> Unit): Job {
+        showBackdrop(view, true)
+        return scope.launch {
+            val art = titleArt(view, name, kicker, width, height, persist = false)
+            awaitIdle()
+            ensureActive()
+            showTitle(view, art, imageOptions(width, height).copy(cacheEnabled = false))
+        }
+    }
+
     private suspend fun showTitleAndRequestCover(view: ImageView, row: LibraryItemRow, art: ByteArray,
         options: ImageLoadOptions, awaitIdle: (suspend () -> Unit)?) {
         awaitIdle?.invoke()
@@ -108,16 +120,18 @@ class LibraryCoverLoader(private val covers: LibraryCoverRepository, private val
             }
         }
 
-    private suspend fun titleArt(view: ImageView, name: String, kicker: String, width: Int, height: Int): ByteArray {
+    private suspend fun titleArt(view: ImageView, name: String, kicker: String, width: Int, height: Int,
+        persist: Boolean = true): ByteArray {
         val key = artworkKey(view, width, height, "title", kicker, name)
-        return generatedArt(key) { TitleCoverArt.render(name, kicker, width, height) }
+        return generatedArt(key, persist) { TitleCoverArt.render(name, kicker, width, height) }
     }
 
-    private suspend fun generatedArt(key: String, render: () -> Bitmap): ByteArray {
+    private suspend fun generatedArt(key: String, persist: Boolean = true, render: () -> Bitmap): ByteArray {
         memory.get(key)?.let { return it }
         return renderLock.withLock {
             memory.get(key)?.let { return@withLock it }
-            val art = generated.read(key) ?: withContext(Dispatchers.Default) {
+            val cached = if (persist) generated.read(key) else null
+            val art = cached ?: withContext(Dispatchers.Default) {
                 val bitmap = render()
                 try {
                     ByteArrayOutputStream().use { out ->
@@ -127,7 +141,7 @@ class LibraryCoverLoader(private val covers: LibraryCoverRepository, private val
                 } finally {
                     bitmap.recycle()
                 }
-            }.also { bytes -> scope.launch { generated.write(key, bytes) } }
+            }.also { bytes -> if (persist) scope.launch { generated.write(key, bytes) } }
             memory.put(key, art)
             art
         }

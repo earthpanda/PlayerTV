@@ -34,9 +34,13 @@ import com.ai.playtv.service.homecontent.HomeContentRequest
 import com.ai.playtv.service.homecontent.HomeContentSource
 import com.ai.playtv.service.homecontent.LibraryHomeContent
 import org.json.JSONObject
+import com.ai.playtv.model.storage.smb.SmbServerStore
+import com.ai.playtv.model.storage.smb.SmbCredentialStore
 
 /** Composition root for the player and its source library. */
 class SourcePreviewApplication : AppApplication(), HomeContentSource {
+    val smbServers: SmbServerStore by lazy { SmbServerStore(this) }
+    val smbCredentials: SmbCredentialStore by lazy { SmbCredentialStore(this) }
     /** GenTV desktop row (docs/feature/gentv-desktop-display.md); the service calls [snapshot] on its worker thread. */
     val homeContent: LibraryHomeContent by lazy {
         LibraryHomeContent(this, HomeContentLibrary(sourceHistory, playbackProgress), sourceArtwork, libraryCovers)

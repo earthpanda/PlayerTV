@@ -20,6 +20,9 @@ data class EmbyServerRow(val id: String, val name: String, val userName: String)
 data class EmbyFormState(val connecting: Boolean = false, val error: String? = null, val connectedName: String? = null,
     val confirmHttpFor: String? = null)
 
+/** SMB server root and form state; passwords remain outside the page state. */
+data class SmbFormState(val connecting: Boolean = false, val error: String? = null, val connectedHost: String? = null)
+
 data class SourceEntryState(
     val loadingId: Long? = null, val error: String? = null,
     val history: List<SourceHistoryRow> = emptyList(), val historyLoading: Boolean = true,
@@ -28,6 +31,8 @@ data class SourceEntryState(
     val shelves: List<LibraryShelf> = emptyList(),
     val embyServers: List<EmbyServerRow> = emptyList(),
     val emby: EmbyFormState = EmbyFormState(),
+    val smbServers: List<String> = emptyList(),
+    val smb: SmbFormState = SmbFormState(),
     /** `http://ip:port` while the LAN receiver runs; [lanUnavailable] when it could not start. */
     val lanUrl: String? = null, val lanUnavailable: Boolean = false,
 ) : UiState
@@ -38,6 +43,10 @@ sealed interface SourceEntryEvent : UiEvent {
     data object ClearError : SourceEntryEvent
     data class OpenItem(val historyId: String, val itemId: String) : SourceEntryEvent
     data class OpenEmby(val id: String) : SourceEntryEvent
+    data class OpenSmb(val host: String) : SourceEntryEvent
+    class ConnectSmb(val host: String, val username: String, val password: String) : SourceEntryEvent {
+        override fun toString(): String = "ConnectSmb(redacted)"
+    }
     /** A GenTV desktop library card was chosen; [actionId] is looked up again, so a stale card shows an error. */
     data class OpenDesktopCard(val actionId: String) : SourceEntryEvent
     data class ConnectEmby(val address: String, val username: String, val password: String,
@@ -55,4 +64,5 @@ sealed interface SourceEntryEffect : UiEffect {
     /** A phone submitted [url] over the LAN; the page shows it in the field while it is discovered. */
     data class LanReceived(val url: String) : SourceEntryEffect
     data class OpenEmby(val id: String) : SourceEntryEffect
+    data class OpenSmb(val host: String) : SourceEntryEffect
 }

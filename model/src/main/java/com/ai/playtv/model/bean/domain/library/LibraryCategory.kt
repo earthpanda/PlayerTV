@@ -11,7 +11,7 @@ enum class LibraryCategory { MOVIE, SERIES, LIVE, OTHER }
  *
  * Heuristic only: it uses the candidate's name, address and kind, never an external metadata
  * service, so a title can be misfiled. Rules apply in order (see docs/feature/source-library.md):
- * an episode marker means SERIES; a channel id or an HLS stream means LIVE; other ordinary media
+ * an episode marker means SERIES; a channel id, an HLS stream or a channel's FLV stream means LIVE; other ordinary media
  * files are MOVIE; DASH and unknown entries are OTHER. When discovery left the kind UNKNOWN, the
  * address's file suffix decides it first ([kindFromPath]), so a plain `.mp4` link still lands in MOVIE.
  */
@@ -30,13 +30,21 @@ object LibraryCategories {
         val path = runCatching { java.net.URI(item.url).path }.getOrNull().orEmpty()
         if (isEpisode(name) || isEpisode(path.substringAfterLast('/'))) return LibraryCategory.SERIES
         val kind = if (item.kind == SourceKind.UNKNOWN) kindFromPath(path) else item.kind
-        if (!item.channelId.isNullOrBlank() || kind == SourceKind.HLS) return LibraryCategory.LIVE
+        if (!item.channelId.isNullOrBlank() || kind == SourceKind.HLS ||
+            (kind == SourceKind.MEDIA && isFlvChannel(name, path))) return LibraryCategory.LIVE
         return when (kind) {
             SourceKind.MEDIA -> LibraryCategory.MOVIE
             SourceKind.DASH, SourceKind.UNKNOWN -> LibraryCategory.OTHER
             SourceKind.HLS -> LibraryCategory.LIVE
         }
     }
+
+    private fun isFlvChannel(name: String, path: String): Boolean =
+        name.trimEnd().endsWith("频道") &&
+            path.endsWith(".flv", ignoreCase = true) &&
+            path.substringBeforeLast('/').split('/').any {
+                it.equals("channelTv", ignoreCase = true) || it.equals("live", ignoreCase = true)
+            }
 
     /** Kind implied by the last path segment's suffix; UNKNOWN when there is none or it is unfamiliar. */
     internal fun kindFromPath(path: String): SourceKind {

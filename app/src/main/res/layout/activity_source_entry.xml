@@ -100,7 +100,8 @@
                     android:text="@string/s_add_subtitle" android:textColor="@color/tv_preview_text_secondary"
                     android:textSize="22pt" />
                 <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content"
-                    android:layout_marginTop="24pt" android:orientation="horizontal">
+                    android:layout_marginTop="24pt" android:layout_gravity="center_horizontal"
+                    android:gravity="center" android:orientation="horizontal">
                     <TextView android:id="@+id/kind_repo" android:layout_width="wrap_content" android:layout_height="52pt"
                         android:background="@drawable/source_home_tab_background" android:clickable="true"
                         android:focusable="true" android:gravity="center" android:paddingStart="26pt" android:paddingEnd="26pt"
@@ -112,11 +113,11 @@
                         android:focusable="true" android:gravity="center" android:paddingStart="26pt" android:paddingEnd="26pt"
                         android:text="@string/s_add_kind_emby" android:textColor="@color/source_home_tab_text"
                         android:fontFamily="sans-serif-medium" android:textSize="25pt" />
-                    <TextView android:id="@+id/kind_smb_test" android:layout_width="wrap_content" android:layout_height="52pt"
-                        android:layout_marginStart="20pt" android:visibility="gone"
+                    <TextView android:id="@+id/kind_smb" android:layout_width="wrap_content" android:layout_height="52pt"
+                        android:layout_marginStart="20pt"
                         android:background="@drawable/source_home_tab_background" android:clickable="true"
                         android:focusable="true" android:gravity="center" android:paddingStart="26pt" android:paddingEnd="26pt"
-                        android:text="@string/s_add_kind_smb_test" android:textColor="@color/source_home_tab_text"
+                        android:text="@string/s_add_kind_smb" android:textColor="@color/source_home_tab_text"
                         android:fontFamily="sans-serif-medium" android:textSize="25pt" />
                 </LinearLayout>
 
@@ -217,22 +218,12 @@
                     </LinearLayout>
                 </LinearLayout>
 
-                <LinearLayout android:id="@+id/emby_section" android:layout_width="760pt"
-                    android:layout_height="wrap_content" android:layout_marginTop="32pt" android:orientation="vertical"
-                    android:visibility="gone">
-                    <EditText android:id="@+id/emby_address" style="@style/Widget.TvPreview.Field"
-                        android:hint="@string/s_emby_address" android:inputType="textUri" />
-                    <EditText android:id="@+id/emby_user" style="@style/Widget.TvPreview.Field"
-                        android:layout_marginTop="18pt" android:hint="@string/s_emby_user" android:inputType="text" />
-                    <EditText android:id="@+id/emby_password" style="@style/Widget.TvPreview.Field"
-                        android:layout_marginTop="18pt" android:hint="@string/s_emby_password" android:inputType="textPassword" />
-                    <TextView android:id="@+id/emby_status" android:layout_width="match_parent" android:layout_height="wrap_content"
-                        android:layout_marginTop="16pt" android:gravity="center" android:fontFamily="sans-serif-medium"
-                        android:textColor="@color/tv_preview_error" android:textSize="20pt" />
-                    <TextView android:id="@+id/emby_connect" style="@style/Widget.TvPlaybackPreview.Control"
-                        android:layout_gravity="center_horizontal" android:layout_marginTop="16pt"
-                        android:text="@string/s_emby_connect" />
-                </LinearLayout>
+                <include android:id="@+id/emby_section" layout="@layout/view_server_connection"
+                    android:layout_width="760pt" android:layout_height="wrap_content"
+                    android:layout_marginTop="32pt" android:visibility="gone" />
+                <include android:id="@+id/smb_section" layout="@layout/view_server_connection"
+                    android:layout_width="760pt" android:layout_height="wrap_content"
+                    android:layout_marginTop="32pt" android:visibility="gone" />
             </LinearLayout>
         </ScrollView>
     </FrameLayout>

@@ -21,6 +21,9 @@ sealed interface LibrarySourceCard {
     val key: String
     data class Repository(val row: SourceHistoryRow) : LibrarySourceCard { override val key get() = "repo:${row.id}" }
     data class Emby(val row: EmbyServerRow) : LibrarySourceCard { override val key get() = "emby:${row.id}" }
+    /** SMB root and folders share the same presentation, while their identities remain distinct. */
+    data class SmbServer(val host: String) : LibrarySourceCard { override val key get() = "smb:$host" }
+    data class SmbFolder(val name: String) : LibrarySourceCard { override val key get() = "folder:$name" }
 }
 
 /**
@@ -57,11 +60,21 @@ class SourceHistoryAdapter(private val onSelect: (LibrarySourceCard) -> Unit, pr
                 holder.binding.historyName.text = item.row.name
                 holder.binding.historyTime.text = context.getString(R.string.s_library_emby_card, item.row.userName)
             }
+            is LibrarySourceCard.SmbServer -> {
+                holder.binding.historyName.text = item.host
+                holder.binding.historyTime.text = "SMB"
+            }
+            is LibrarySourceCard.SmbFolder -> {
+                holder.binding.historyName.text = item.name
+                holder.binding.historyTime.text = ""
+            }
         }
         // Seeded by the saved address, so a card keeps its colour however its label is derived.
         holder.binding.historyTile.background = TvPreviewCardTiles.vivid(when (item) {
             is LibrarySourceCard.Repository -> item.row.title
             is LibrarySourceCard.Emby -> item.row.name
+            is LibrarySourceCard.SmbServer -> item.host
+            is LibrarySourceCard.SmbFolder -> item.name
         })
         applyFocus(holder, holder.binding.root.hasFocus(), animate = false)
         holder.binding.root.setOnFocusChangeListener { _, focused ->

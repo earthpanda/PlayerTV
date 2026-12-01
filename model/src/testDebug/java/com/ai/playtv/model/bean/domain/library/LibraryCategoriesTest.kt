@@ -28,6 +28,17 @@ class LibraryCategoriesTest {
         assertEquals(LibraryCategory.LIVE, LibraryCategories.classify(item("CCTV", channelId = "cctv1")))
     }
 
+    @Test fun flvRequiresBothChannelTitleAndStreamingPathForLive() {
+        val channel = item("闻喜综合频道", "https://example.org/channelTv/WXTV_1.flv", SourceKind.UNKNOWN)
+        assertEquals(LibraryCategory.LIVE, LibraryCategories.classify(channel))
+        assertEquals(LibraryCategory.LIVE, LibraryCategories.classify(
+            channel.copy(url = "https://example.org/Live/feed.FLV?profile=1", kind = SourceKind.MEDIA)))
+        assertEquals(LibraryCategory.MOVIE, LibraryCategories.classify(
+            channel.copy(url = "https://example.org/archives/WXTV_1.flv")))
+        assertEquals(LibraryCategory.MOVIE, LibraryCategories.classify(channel.copy(name = "演唱会录像")))
+        assertEquals(LibraryCategory.SERIES, LibraryCategories.classify(channel.copy(name = "闻喜综合频道 第2集")))
+    }
+
     @Test fun ordinaryMediaIsMovieAndTheRestIsOther() {
         assertEquals(LibraryCategory.MOVIE, LibraryCategories.classify(item("big_buck_bunny.mp4")))
         assertEquals(LibraryCategory.MOVIE, LibraryCategories.classify(item("Inception 2010")))

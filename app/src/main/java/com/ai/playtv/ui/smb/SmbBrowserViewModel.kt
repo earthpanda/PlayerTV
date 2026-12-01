@@ -1,4 +1,4 @@
-package com.ai.playtv.ui.test.smb
+package com.ai.playtv.ui.smb
 
 import android.content.Context
 import android.view.Surface
@@ -8,7 +8,6 @@ import com.ai.playback.CommandResult
 import com.ai.playback.PlaybackOptions
 import com.ai.playback.PlaybackPhase
 import com.ai.playback.SmbCredentials
-import com.ai.playback.SmbException
 import com.ai.playback.SmbMediaSource
 import com.ai.playback.SmbSession
 import com.ai.playtv.domain.BaseMviViewModel
@@ -19,20 +18,21 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
-class SmbBrowserViewModel(private val context: Context) :
+class SmbBrowserViewModel(private val context: Context, private val externalPlayback: Boolean = false,
+    private val credentialStore: SmbCredentialStore = SmbCredentialStore(context)) :
     BaseMviViewModel<SmbBrowserState, SmbBrowserEvent, SmbBrowserEffect>(SmbBrowserState()) {
     private var session: SmbSession? = null
-    private val credentialStore = SmbCredentialStore(context)
     private var credentials = SmbLogin()
     private var job: Job? = null
     private var generation = 0L
     private var deniedPath: String? = null
+    private var openingPlayback = false
     private var player: AndroidPlayer? = null
     private var playerGeneration = -1L
     private var surface: Surface? = null
 
     init {
-        viewModelScope.launch {
+        if (!externalPlayback) viewModelScope.launch {
             try {
                 val instance = AndroidPlayer.create(context)
                 player = instance
@@ -60,11 +60,43 @@ class SmbBrowserViewModel(private val context: Context) :
                 connect(event.host, event.share, explicit)
             }
             is SmbBrowserEvent.ConnectGuest -> connect(event.host, event.share, SmbLogin())
+            is SmbBrowserEvent.OpenServer -> if (!currentState.busy && currentState.host.isEmpty()) {
+                openConnection(event.host, "", "")
+            }
+            SmbBrowserEvent.Retry -> if (!currentState.busy) currentState.failedLocation?.let {
+                openConnection(it.host, it.share, it.path)
+            }
+            is SmbBrowserEvent.RetryWith -> if (!currentState.busy) currentState.failedLocation?.let {
+                openConnection(it.host, it.share, it.path, event.login)
+            }
+            SmbBrowserEvent.DismissFailure -> setState { copy(status = null, failedLocation = null) }
+            SmbBrowserEvent.SuspendBrowse -> {
+                generation++
+                openingPlayback = false
+                job?.cancel()
+                session?.close()
+                session = null
+                setState { copy(busy = false) }
+            }
+            SmbBrowserEvent.ResumeBrowse -> {
+                val state = currentState
+                if (session == null && !state.busy && state.host.isNotEmpty() && state.failedLocation == null) {
+                    openConnection(state.host, state.share.orEmpty(), state.path, focusFolder = state.focusFolder)
+                }
+            }
             is SmbBrowserEvent.Open -> {
-                if (currentState.busy || currentState.playing) return
+                if (currentState.busy || currentState.playing || openingPlayback) return
                 val share = currentState.share
                 if (share == null) openConnection(currentState.host, event.row.name, "")
                 else if (event.row.directory) openConnection(currentState.host, share, join(currentState.path, event.row.name))
+                else if (externalPlayback) {
+                    if (currentState.status == "CREDENTIAL_STORE_FAILED") return
+                    val file = SmbLocation(currentState.host, share, join(currentState.path, event.row.name))
+                    // Free the browsing tree connection before the player opens its own file session.
+                    session?.close()
+                    session = null
+                    openingPlayback = setEffect(SmbBrowserEffect.Play(file))
+                }
                 else play(share, join(currentState.path, event.row.name))
             }
             SmbBrowserEvent.Up -> {
@@ -78,8 +110,9 @@ class SmbBrowserViewModel(private val context: Context) :
                 }
                 else if (currentState.share == null) setEffect(SmbBrowserEffect.Exit)
                 else if (currentState.path.isNotEmpty())
-                    openConnection(currentState.host, currentState.share.orEmpty(), currentState.path.substringBeforeLast('/', ""))
-                else openConnection(currentState.host, "", "")
+                    openConnection(currentState.host, currentState.share.orEmpty(), currentState.path.substringBeforeLast('/', ""),
+                        focusFolder = currentState.path.substringAfterLast('/'))
+                else openConnection(currentState.host, "", "", focusFolder = currentState.share)
             }
             SmbBrowserEvent.Toggle -> player?.let {
                 if (it.state.value.phase == PlaybackPhase.PLAYING) it.pause() else it.play()
@@ -103,7 +136,8 @@ class SmbBrowserViewModel(private val context: Context) :
         openConnection(host, share, path, explicit)
     }
 
-    private fun openConnection(host: String, share: String, path: String, explicit: SmbLogin? = null) {
+    private fun openConnection(host: String, share: String, path: String, explicit: SmbLogin? = null,
+        focusFolder: String? = null) {
         val request = ++generation
         job?.cancel()
         val previousSession = session
@@ -111,7 +145,7 @@ class SmbBrowserViewModel(private val context: Context) :
         val sameShare = sameHost && share == currentState.share.orEmpty()
         val previousLogin = credentials
         val previousDialect = currentState.dialect
-        setState { copy(busy = true, status = null) }
+        setState { copy(busy = true, status = null, failedLocation = null) }
         job = viewModelScope.launch {
             var storageFailed = false
             val saved = try {
@@ -123,26 +157,32 @@ class SmbBrowserViewModel(private val context: Context) :
                 emptyList()
             }
             val attempts = if (explicit != null) {
-                listOf(explicit, SmbLogin()).distinct()
+                if (externalPlayback) listOf(explicit) else listOf(explicit, SmbLogin()).distinct()
             } else {
                 (saved + listOfNotNull(previousLogin.takeIf { sameHost }) + SmbLogin()).distinct()
             }
             var failure = "CONNECT_FAILED"
             var rejected = false
+            var canReusePrevious = sameShare && previousSession != null
             for (login in attempts) {
                 if (request != generation) return@launch
                 var candidate: SmbSession? = null
                 try {
-                    val reuse = sameShare && previousSession != null && login == previousLogin
-                    val current = if (reuse) previousSession!! else SmbSession.create(context, host,
-                        share.ifEmpty { "IPC\$" }, SmbCredentials(login.username, login.password, login.domain))
-                        .also { candidate = it }
+                    val reuse = canReusePrevious && login == previousLogin
+                    if (externalPlayback && !reuse) {
+                        // Pages keep their last listing even when the old tree has to close first.
+                        session?.close()
+                        session = null
+                        canReusePrevious = false
+                    }
+                    val current = if (reuse) checkNotNull(previousSession)
+                        else openSmbSession(context, host, share, login).also { candidate = it }
                     val dialect = if (reuse) previousDialect else current.connect()
                     val entries = if (share.isEmpty()) current.shares() else current.list(path)
                     if (request != generation) return@launch
                     try {
                         // A failed explicit login must not replace another saved identity with guest.
-                        if (!(login.isGuest && rejected && saved.isNotEmpty())) {
+                        if (externalPlayback || !(login.isGuest && rejected && saved.isNotEmpty())) {
                             credentialStore.remember(host, share, path, login)
                         }
                     } catch (cancelled: CancellationException) {
@@ -160,12 +200,13 @@ class SmbBrowserViewModel(private val context: Context) :
                     deniedPath = null
                     setState { copy(busy = false, host = host, share = share.ifEmpty { null }, path = path,
                         rows = entries.map { SmbBrowserRow(it.name, it.directory, it.sizeBytes) },
-                        dialect = dialect, status = if (storageFailed) "CREDENTIAL_STORE_FAILED" else null) }
+                        dialect = dialect, status = if (storageFailed) "CREDENTIAL_STORE_FAILED" else null,
+                        focusFolder = focusFolder) }
                     return@launch
                 } catch (cancelled: CancellationException) {
                     throw cancelled
                 } catch (error: Exception) {
-                    failure = classify(error)
+                    failure = smbFailure(error)
                     if (failure == "AUTH_REJECTED" && !login.isGuest) {
                         rejected = true
                         try {
@@ -188,7 +229,7 @@ class SmbBrowserViewModel(private val context: Context) :
                     rejected -> "AUTH_REJECTED"
                     else -> failure
                 }
-                setState { copy(busy = false, status = status) }
+                setState { copy(busy = false, status = status, failedLocation = SmbLocation(host, share, path)) }
             }
         }
     }
@@ -212,15 +253,6 @@ class SmbBrowserViewModel(private val context: Context) :
         setState { copy(playing = false, phase = "IDLE", positionMs = 0, durationMs = null, seekable = false) }
     }
 
-    private fun classify(error: Exception): String {
-        val smb = error as? SmbException ?: return "CONNECT_FAILED"
-        return when {
-            smb.ntStatus in AUTH_REJECTED_STATUSES -> "AUTH_REJECTED"
-            smb.code == -13 || smb.code == -1 -> "ACCESS_DENIED"
-            smb.code == -110 -> "TIMEOUT"
-            else -> "CONNECT_FAILED"
-        }
-    }
     private fun join(parent: String, name: String) = if (parent.isEmpty()) name else "$parent/$name"
     override fun onCleared() {
         generation++
@@ -233,7 +265,4 @@ class SmbBrowserViewModel(private val context: Context) :
         super.onCleared()
     }
 
-    private companion object {
-        val AUTH_REJECTED_STATUSES = setOf(0xC0000064L, 0xC000006AL, 0xC000006DL, 0xC0000149L)
-    }
 }

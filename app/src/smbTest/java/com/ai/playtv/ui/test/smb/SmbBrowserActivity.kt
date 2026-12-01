@@ -10,6 +10,7 @@ import com.ai.playtv.databinding.ActivitySmbBrowserBinding
 import com.ai.playtv.di.viewModelFactory
 import com.ai.playtv.model.contract.smb.*
 import com.ai.playtv.ui.BaseMviActivity
+import com.ai.playtv.ui.smb.SmbBrowserViewModel
 
 class SmbBrowserActivity : BaseMviActivity<ActivitySmbBrowserBinding, SmbBrowserState, SmbBrowserEvent,
     SmbBrowserEffect, SmbBrowserViewModel>(ActivitySmbBrowserBinding::inflate), SurfaceHolder.Callback {

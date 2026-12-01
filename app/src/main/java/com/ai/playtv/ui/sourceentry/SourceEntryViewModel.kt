@@ -27,10 +27,18 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.collectLatest
 import android.util.Log
+import android.content.Context
+import com.ai.playtv.model.bean.domain.smb.SmbEndpoint
+import com.ai.playtv.model.bean.domain.smb.SmbLogin
+import com.ai.playtv.model.storage.smb.SmbCredentialStore
+import com.ai.playtv.model.storage.smb.SmbServerStore
+import com.ai.playtv.ui.smb.openSmbSession
+import com.ai.playtv.ui.smb.smbFailure
 
 class SourceEntryViewModel(private val owner: SourceDiscoveryOwner,
     private val history: SourceHistoryStore, private val embyServers: EmbyServerStore,
-    private val emby: EmbyRepository, private val desktop: HomeContentLibrary, private val progress: PlaybackProgressStore) :
+    private val emby: EmbyRepository, private val desktop: HomeContentLibrary, private val progress: PlaybackProgressStore,
+    private val smbServers: SmbServerStore, private val smbCredentials: SmbCredentialStore, private val context: Context) :
     BaseMviViewModel<SourceEntryState, SourceEntryEvent, SourceEntryEffect>(SourceEntryState()) {
     private var sequence = 0L
     private var job: Job? = null
@@ -40,6 +48,7 @@ class SourceEntryViewModel(private val owner: SourceDiscoveryOwner,
     private var lanReceiver: LanSourceReceiver? = null
     private var lanStarting = false
     private var embyJob: Job? = null
+    private var smbJob: Job? = null
     private var lastProgress = emptyMap<Pair<String, String>, Int>()
     init {
         viewModelScope.launch {
@@ -81,6 +90,11 @@ class SourceEntryViewModel(private val owner: SourceDiscoveryOwner,
         viewModelScope.launch {
             try { embyServers.load() } catch (cancelled: CancellationException) { throw cancelled }
             catch (_: Exception) { /* An unreadable file shows no Emby cards; adding again rewrites it. */ }
+        }
+        viewModelScope.launch { smbServers.servers.collect { servers -> setState { copy(smbServers = servers) } } }
+        viewModelScope.launch {
+            try { smbServers.load() } catch (cancelled: CancellationException) { throw cancelled }
+            catch (_: Exception) { setState { copy(smb = SmbFormState(error = "STORAGE")) } }
         }
     }
     override fun onEvent(event: SourceEntryEvent) {
@@ -152,10 +166,48 @@ class SourceEntryViewModel(private val owner: SourceDiscoveryOwner,
             SourceEntryEvent.ClearError -> setState { copy(error = null) }
             is SourceEntryEvent.OpenItem -> setEffect(SourceEntryEffect.OpenItem(event.historyId, event.itemId))
             is SourceEntryEvent.OpenEmby -> setEffect(SourceEntryEffect.OpenEmby(event.id))
+            is SourceEntryEvent.OpenSmb -> setEffect(SourceEntryEffect.OpenSmb(event.host))
+            is SourceEntryEvent.ConnectSmb -> connectSmb(event)
             is SourceEntryEvent.OpenDesktopCard -> openDesktopCard(event.actionId)
             is SourceEntryEvent.ConnectEmby -> connectEmby(event)
             is SourceEntryEvent.StartLanReceiver -> startLan(event.pageTemplate)
             SourceEntryEvent.StopLanReceiver -> stopLan()
+        }
+    }
+
+    private fun connectSmb(event: SourceEntryEvent.ConnectSmb) {
+        if (currentState.smb.connecting) return
+        val host = SmbEndpoint.parse(event.host)
+        if (host == null) {
+            setState { copy(smb = SmbFormState(error = "REQUIRED")) }
+            return
+        }
+        if (event.username.isBlank() && event.password.isNotEmpty()) {
+            setState { copy(smb = SmbFormState(error = "USERNAME_REQUIRED")) }
+            return
+        }
+        setState { copy(smb = SmbFormState(connecting = true)) }
+        smbJob = viewModelScope.launch {
+            try {
+                val login = SmbLogin(event.username.trim(), event.password)
+                // Release the validation session before the browser opens its own session.
+                openSmbSession(context, host, "", login).use { session ->
+                    session.connect()
+                    session.shares()
+                }
+                try {
+                    smbCredentials.remember(host, "", "", login)
+                    smbServers.save(host)
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    setState { copy(smb = SmbFormState(error = "STORAGE")) }
+                    return@launch
+                }
+                setState { copy(smb = SmbFormState(connectedHost = host)) }
+                setEffect(SourceEntryEffect.OpenSmb(host))
+            } catch (cancelled: CancellationException) { throw cancelled }
+            catch (error: Exception) { setState { copy(smb = SmbFormState(error = smbFailure(error))) } }
         }
     }
 
@@ -249,6 +301,7 @@ class SourceEntryViewModel(private val owner: SourceDiscoveryOwner,
         lanReceiver?.close()
         lanReceiver = null
         embyJob?.cancel()
+        smbJob?.cancel()
         job?.cancel()
         if (!handedOff) sessionId?.let(owner::close)
         super.onCleared()

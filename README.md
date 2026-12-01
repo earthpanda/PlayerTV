@@ -31,7 +31,7 @@ powershell -ExecutionPolicy Bypass -File .\build-playtv.ps1
 
 ## 播放 SDK
 
-普通 APK 使用包含 SMB2/SMB3 的 SDK；SMB 测试页面由 `-SmbTest` 单独启用，默认入口隐藏。
+普通 APK 使用包含 SMB2/SMB3 的 SDK，并在“添加来源”提供 SMB 入口。独立的 `-SmbTest` 调试包包含自动化验证入口。
 
 
 [历史开发信息已移除]

@@ -7,8 +7,11 @@ import com.ai.playtv.BuildConfig
 import androidx.lifecycle.viewModelScope
 import com.ai.playback.AndroidPlayer
 import com.ai.playback.CommandResult
+import com.ai.playback.PlaybackErrorCode
 import com.ai.playback.PlaybackOptions
 import com.ai.playback.PlaybackPhase
+import com.ai.playback.PlaybackSnapshot
+import com.ai.playback.SmbMediaSource
 import com.ai.playtv.domain.BaseMviViewModel
 import com.ai.playtv.model.contract.tvplayback.TvPlaybackEffect
 import com.ai.playtv.model.contract.tvplayback.TvPlaybackEvent
@@ -77,6 +80,8 @@ class TvPlaybackViewModel(private val appContext: Context, private val repositor
     private val initialStartMs: Long = 0L,
     /** Stable source/user identity for progress, separate from the history lookup. */
     private val progressSourceId: String? = historyId,
+    /** Resolves a local SMB file using the saved directory identity. No URL probe or watch history. */
+    private val smbResolver: (suspend (ImportedSource) -> SmbMediaSource)? = null,
     /**
      * Set for Emby playlists: returns a fresh stream URL for an item when it starts. Those URLs
      * may be local-network HTTP and carry the access token, so they are loaded with
@@ -101,6 +106,9 @@ class TvPlaybackViewModel(private val appContext: Context, private val repositor
     private var background = false
     private var lastPhase: PlaybackPhase? = null
     private var sourceGeneration = 0L
+    /** Once a load has a subtitle choice, later snapshots must respect that choice, including Off. */
+    private data class SubtitleChoice(val generation: Long, val automatic: Boolean)
+    private var subtitleChoice: SubtitleChoice? = null
     private var importedSource: ImportedSource? = null
     private var requestedSource: ImportedSource? = null
     private var selectionJob: Job? = null
@@ -189,6 +197,10 @@ class TvPlaybackViewModel(private val appContext: Context, private val repositor
                         probeReachability(snapshot.generation)
                     val unreachable = probedUnreachable && probeGeneration == snapshot.generation && snapshot.failure != null
                     applySettings(created, snapshot)
+                    applyDefaultSubtitle(created, snapshot)
+                    val automaticSubtitleFailure = snapshot.phase != PlaybackPhase.FAILED &&
+                        snapshot.failure?.code == PlaybackErrorCode.SUBTITLE_UNAVAILABLE &&
+                        subtitleChoice == SubtitleChoice(snapshot.generation, automatic = true)
                     val info = snapshot.mediaInfo
                     val adjustable = snapshot.seekable && (snapshot.durationMs ?: 0L) > 0 &&
                         snapshot.phase in setOf(PlaybackPhase.PLAYING, PlaybackPhase.PAUSED, PlaybackPhase.BUFFERING)
@@ -210,7 +222,11 @@ class TvPlaybackViewModel(private val appContext: Context, private val repositor
                     }
                     setState { copy(phase = snapshot.phase.name, positionMs = snapshot.positionMs,
                         durationMs = snapshot.durationMs, seekable = snapshot.seekable, bufferedPercent = snapshot.bufferedPercent,
-                        error = if (unreachable) SOURCE_UNREACHABLE else playbackFailureReason(snapshot.failure),
+                        error = when {
+                            unreachable -> SOURCE_UNREACHABLE
+                            automaticSubtitleFailure -> null
+                            else -> playbackFailureReason(snapshot.failure)
+                        },
                         hideVideo = hideVideo && !(snapshot.phase in setOf(PlaybackPhase.PLAYING, PlaybackPhase.PAUSED) &&
                             (snapshot.mediaInfo?.videoStreamCount ?: 0) > 0),
                         audioWithoutVideo = snapshot.phase in setOf(PlaybackPhase.PLAYING, PlaybackPhase.PAUSED, PlaybackPhase.BUFFERING) &&
@@ -340,7 +356,8 @@ class TvPlaybackViewModel(private val appContext: Context, private val repositor
         sourceGeneration = -1L
         setState { copy(activeId = source.id, activeName = source.name, sourceResolving = true,
             phase = "PREPARING", positionMs = 0, durationMs = null, seekable = false, bufferedPercent = 0,
-            error = null, audioWithoutVideo = false, hideVideo = true) }
+            error = null, audioWithoutVideo = false, hideVideo = true,
+            subtitleTracks = emptyList(), subtitleIndex = null, subtitleText = null) }
         if (stop is CommandResult.Rejected) {
             Log.w("PlayTvPreview", "stop rejected: ${stop.failure.code}")
             setState { copy(sourceResolving = false, phase = "FAILED", error = "STOP_FAILED") }
@@ -379,6 +396,7 @@ class TvPlaybackViewModel(private val appContext: Context, private val repositor
                 // position counting from zero while the picture had moved.
                 val options = PlaybackOptions(decoderMode = currentState.preferences.decoder.toSdk(), playWhenReady = !background)
                 val result = if (resolver != null) activePlayer.loadNetwork(resolver(source), options)
+                    else if (smbResolver != null) activePlayer.loadSmb(smbResolver.invoke(source), options)
                     else repository.playbackUrl(source.url).let { url -> loadedUrl = url; activePlayer.loadHttps(url, options) }
                 if (result is CommandResult.Accepted) {
                     importedSource = source
@@ -446,9 +464,13 @@ class TvPlaybackViewModel(private val appContext: Context, private val repositor
             is TvPlaybackEvent.SelectSubtitleTrack -> {
                 val snapshot = activePlayer?.state?.value
                 val track = event.index?.let { index -> snapshot?.subtitleTracks?.firstOrNull { it.index == index } }
-                if (snapshot == null || (event.index != null && track == null) ||
-                    activePlayer.selectSubtitleTrack(track) is CommandResult.Rejected)
+                if (snapshot == null || snapshot.generation != sourceGeneration ||
+                    (event.index != null && track == null) ||
+                    activePlayer.selectSubtitleTrack(track) is CommandResult.Rejected) {
                     setEffect(TvPlaybackEffect.SettingRejected("SUBTITLE"))
+                } else {
+                    subtitleChoice = SubtitleChoice(snapshot.generation, automatic = false)
+                }
             }
             is TvPlaybackEvent.SetSleepTimer -> {
                 setSleep(event.timer)
@@ -469,12 +491,27 @@ class TvPlaybackViewModel(private val appContext: Context, private val repositor
         }
     }
 
+    private fun applyDefaultSubtitle(activePlayer: AndroidPlayer, snapshot: PlaybackSnapshot) {
+        if (subtitleChoice?.generation == snapshot.generation ||
+            snapshot.phase !in setOf(PlaybackPhase.PLAYING, PlaybackPhase.PAUSED)) return
+        if (snapshot.pendingSubtitleTrack != null || snapshot.selectedSubtitleTrackIndex != null) {
+            subtitleChoice = SubtitleChoice(snapshot.generation, automatic = false)
+            return
+        }
+        val firstTrack = snapshot.subtitleTracks.firstOrNull { !it.external } ?: return
+        subtitleChoice = SubtitleChoice(snapshot.generation, automatic = true)
+        val result = activePlayer.selectSubtitleTrack(firstTrack)
+        if (result is CommandResult.Rejected) {
+            Log.w("PlayTvPreview", "default subtitle selection rejected: ${result.failure.code}")
+        }
+    }
+
     /**
      * Speed and whole-programme loop are cleared by every load, so ask for them again once the new
      * programme can take them (prepared, seekable, known length). Each request is made once per
      * programme; a refusal is reported, not retried.
      */
-    private fun applySettings(activePlayer: AndroidPlayer, snapshot: com.ai.playback.PlaybackSnapshot) {
+    private fun applySettings(activePlayer: AndroidPlayer, snapshot: PlaybackSnapshot) {
         if (snapshot.generation != sourceGeneration || !snapshot.seekable || (snapshot.durationMs ?: 0L) <= 0 ||
             snapshot.phase !in setOf(PlaybackPhase.PLAYING, PlaybackPhase.PAUSED)) return
         // Keep the saved value protected until the player reports that the seek has taken effect.

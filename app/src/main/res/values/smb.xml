@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="s_add_kind_smb">SMB</string>
+    <string name="s_smb_connected">已连接 %1$s</string>
+    <string name="s_smb_address">服务器地址，例如 smb://192.168.1.10</string>
+    <string name="s_smb_user_optional">用户名（访客可留空）</string>
+    <string name="s_smb_password_optional">密码（访客可留空）</string>
+    <string name="s_smb_folders">文件夹</string>
+    <string name="s_smb_films">影片</string>
+    <string name="s_smb_reconnect">连接</string>
+    <string name="s_smb_retry">重试</string>
+    <string name="s_smb_invalid_address">请输入有效的 SMB 服务器地址</string>
+    <string name="s_smb_login_rejected">服务器拒绝了该账号或密码，请重新输入</string>
+    <string name="s_smb_access_requires_login">无权访问此位置，可以换用有权限的账号</string>
+    <string name="s_smb_connection_timeout">SMB 连接超时</string>
+    <string name="s_smb_save_failed">无法保存 SMB 连接信息</string>
+    <string name="s_smb_connection_failed">无法读取 SMB 共享或目录，请检查地址和网络</string>
+    <string name="s_smb_username_required">填写密码时也需要填写用户名</string>
+</resources>

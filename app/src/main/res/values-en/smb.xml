@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="s_add_kind_smb">SMB</string>
+    <string name="s_smb_connected">Connected to %1$s</string>
+    <string name="s_smb_address">Server address, e.g. smb://192.168.1.10</string>
+    <string name="s_smb_user_optional">Username (optional for guests)</string>
+    <string name="s_smb_password_optional">Password (optional for guests)</string>
+    <string name="s_smb_folders">Folders</string>
+    <string name="s_smb_films">Videos</string>
+    <string name="s_smb_reconnect">Connect</string>
+    <string name="s_smb_retry">Retry</string>
+    <string name="s_smb_invalid_address">Enter a valid SMB server address</string>
+    <string name="s_smb_login_rejected">The server rejected the username or password. Enter them again.</string>
+    <string name="s_smb_access_requires_login">Access denied. Try an account with access to this location.</string>
+    <string name="s_smb_connection_timeout">The SMB connection timed out</string>
+    <string name="s_smb_save_failed">Could not save the SMB connection information</string>
+    <string name="s_smb_connection_failed">Could not read the SMB share or folder. Check the address and network.</string>
+    <string name="s_smb_username_required">Enter a username when supplying a password.</string>
+</resources>
