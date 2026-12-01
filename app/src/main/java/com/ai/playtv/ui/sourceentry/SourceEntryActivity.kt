@@ -140,7 +140,7 @@ class SourceEntryActivity : BaseMviActivity<ActivitySourceEntryBinding, SourceEn
         if (intent?.action != Intent.ACTION_VIEW) return
         when (val action = intent.getStringExtra(HomeContentActions.EXTRA)) {
             // Older hosts cannot route this shortcut to the host-owned share-code UI.
-            HomeContentActions.SHARE_CODE -> messages.show(getString(R.string.s_home_share_code_use_gentv))
+            HomeContentActions.SHARE_CODE -> messages.show(getString(R.string.s_home_share_code_use_desktop))
             HomeContentActions.HISTORY -> {
                 selectTab(HomeTab.LIBRARY)
                 binding.historyTab.requestFocus()

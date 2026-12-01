@@ -58,7 +58,7 @@ class LibraryHomeContent(private val context: Context, private val library: Home
             if (cards != null && cards.any { it != null }) row(request, cards, images) else null
         } else null
         val result = snapshot ?: if (request.itemIcon && request.shortcuts.all { HomeCardArt.hasIcon(it.id) }) {
-            HomeContentService.summary(request.chinese, JSONArray().apply {
+            HomeContentService.summary(request.appName, JSONArray().apply {
                 request.shortcuts.forEach { shortcut -> put(shortcutItem(request, shortcut, images)) }
             }).put("snapshotId", "playtv-shortcuts-icons-$ART_VERSION")
         } else null
@@ -145,7 +145,8 @@ class LibraryHomeContent(private val context: Context, private val library: Home
         return JSONObject().put("protocolMajor", 1)
             .put("snapshotId", "playtv-library-" + token(*cards.map { it?.token.orEmpty() }.toTypedArray()))
             .put("template", "media_row").put("privacy", "personal").put("ttlSeconds", 120)
-            .put("title", if (request.chinese) "Gen 视频" else "Gen Video").put("items", items)
+            // The host already shows the app's name above a media row, so the title names the content.
+            .put("title", if (request.chinese) "片库" else "Library").put("items", items)
     }
 
     /**
