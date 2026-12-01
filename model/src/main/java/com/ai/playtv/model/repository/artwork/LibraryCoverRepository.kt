@@ -15,14 +15,13 @@ import java.io.IOException
 import java.io.OutputStream
 import java.net.URI
 import java.util.UUID
-import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
-import kotlinx.coroutines.sync.Semaphore
-import kotlinx.coroutines.sync.withPermit
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import okhttp3.ResponseBody
 import retrofit2.Response
@@ -37,7 +36,7 @@ import retrofit2.Response
  *   or one segment of an unencrypted on-demand HLS playlist, decoded locally by [decoder].
  * - Live HLS without a channel id, DASH, encrypted or fMP4 HLS get nothing; the card keeps its tile.
  *
- * At most two items are worked on at a time. A miss or failure is remembered for [RETRY_AFTER_MS]
+ * Only one uncached cover is generated at a time. A miss or failure is remembered for [RETRY_AFTER_MS]
  * in this process so scrolling back does not download again. Every address, including redirects and
  * playlist entries, must pass [SourceRules.checkedUrl] (HTTPS only).
  */
@@ -55,33 +54,41 @@ class LibraryCoverRepository(
 ) {
     private class Miss(val reason: String) : Exception(reason)
 
-    private val permits = Semaphore(2)
-    private val misses = ConcurrentHashMap<String, Long>()
+    private val generationLock = Mutex()
+    private val misses = mutableMapOf<String, Long>()
+
+    /** Read the existing image without waiting for the cover generation queue. */
+    suspend fun cachedCover(historyId: String, itemId: String): File? = try {
+        files.find(historyId, itemId, ArtworkSlot.SMALL)
+    } catch (error: IOException) {
+        onMiss("cache", error.javaClass.simpleName)
+        null
+    }
 
     /** The cached cover file, a newly made one, or null when this item has none (yet). */
     suspend fun cover(historyId: String, itemId: String): File? {
-        files.find(historyId, itemId, ArtworkSlot.SMALL)?.let { return it }
-        val key = "$historyId\u0000$itemId"
-        misses[key]?.let { if (nowMs() - it < RETRY_AFTER_MS) return null else misses.remove(key) }
-        val result = try {
-            permits.withPermit {
-                files.find(historyId, itemId, ArtworkSlot.SMALL) ?: run {
-                    val item = findItem(historyId, itemId) ?: throw Miss("item")
-                    if (item.logoUrl != null || item.channelId != null) logos(historyId, itemId) ?: throw Miss("logo")
-                    else frame(historyId, itemId, item)
-                }
+        cachedCover(historyId, itemId)?.let { return it }
+        return generationLock.withLock {
+            val key = "$historyId\u0000$itemId"
+            val result = try {
+                files.find(historyId, itemId, ArtworkSlot.SMALL)?.let { return@withLock it }
+                val lastMiss = misses[key]
+                if (lastMiss != null && nowMs() - lastMiss < RETRY_AFTER_MS) return@withLock null
+                val item = findItem(historyId, itemId) ?: throw Miss("item")
+                if (item.logoUrl != null || item.channelId != null) logos(historyId, itemId) ?: throw Miss("logo")
+                else frame(historyId, itemId, item)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (miss: Miss) {
+                onMiss(miss.reason, null)
+                null
+            } catch (error: Exception) {
+                onMiss("error", error.javaClass.simpleName)
+                null
             }
-        } catch (cancelled: CancellationException) {
-            throw cancelled
-        } catch (miss: Miss) {
-            onMiss(miss.reason, null)
-            null
-        } catch (error: Exception) {
-            onMiss("error", error.javaClass.simpleName)
-            null
+            if (result == null) misses[key] = nowMs() else misses.remove(key)
+            result
         }
-        if (result == null) misses[key] = nowMs()
-        return result
     }
 
     private suspend fun frame(historyId: String, itemId: String, item: ImportedSource): File? {

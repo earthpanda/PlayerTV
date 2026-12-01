@@ -184,7 +184,7 @@ class SourceEntryActivity : BaseMviActivity<ActivitySourceEntryBinding, SourceEn
                 LibraryCategory.SERIES -> R.string.s_cover_kicker_series
                 else -> R.string.s_cover_kicker_other
             })
-            LibraryItemAdapter(covers, live = category == LibraryCategory.LIVE, kicker = kicker,
+            LibraryItemAdapter(covers, category, kicker = kicker,
                 requestDetails = { libraryRows.requestDetails() }, awaitIdle = { libraryRows.awaitIdle() },
                 animateFocus = { libraryRows.animateFocus() }) {
                 viewModel.onEvent(SourceEntryEvent.OpenItem(it.historyId, it.itemId))

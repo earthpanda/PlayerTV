@@ -8,6 +8,7 @@ import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
 import com.ai.playtv.base.util.pt
 import com.ai.playtv.databinding.ItemLibraryItemBinding
+import com.ai.playtv.model.bean.domain.library.LibraryCategory
 import com.ai.playtv.model.contract.sourceentry.LibraryItemRow
 import kotlinx.coroutines.Job
 
@@ -16,11 +17,12 @@ internal const val LIBRARY_TILE_WIDTH_PT = 300
 
 /**
  * One category shelf of the library; selecting an entry opens it like a search result. On the live
- * shelf every card gets the cover generated from its channel name; on the others a generated title card
- * (headed by [kicker]) shows until the real cover arrives from [covers], or stays when there is none.
+ * shelf each card gets a cover generated from its channel name. Episodes display cached covers directly
+ * and use title cards when a cover needs to be generated or cannot load. Other categories show title cards
+ * (headed by [kicker]) while waiting for real covers from [covers].
  * File names read as titles under the card ([MediaTitle.label]).
  */
-class LibraryItemAdapter(private val covers: LibraryCoverLoader, private val live: Boolean, private val kicker: String,
+class LibraryItemAdapter(private val covers: LibraryCoverLoader, private val category: LibraryCategory, private val kicker: String,
     private val requestDetails: () -> Unit, private val awaitIdle: suspend () -> Unit,
     private val animateFocus: () -> Boolean,
     private val onSelect: (LibraryItemRow) -> Unit) :
@@ -28,6 +30,7 @@ class LibraryItemAdapter(private val covers: LibraryCoverLoader, private val liv
     class Holder(val binding: ItemLibraryItemBinding) : RecyclerView.ViewHolder(binding.root) {
         var cover: Job? = null
         var hasDetails = false
+        var item: LibraryItemRow? = null
     }
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): Holder = Holder(
@@ -40,7 +43,7 @@ class LibraryItemAdapter(private val covers: LibraryCoverLoader, private val liv
         holder.binding.root.setOnClickListener {
             // The shared pool can move this holder between category adapters.
             val owner = holder.bindingAdapter as? LibraryItemAdapter ?: return@setOnClickListener
-            owner.currentList.getOrNull(holder.bindingAdapterPosition)?.let(owner.onSelect)
+            if (holder.bindingAdapterPosition != RecyclerView.NO_POSITION) holder.item?.let(owner.onSelect)
         }
         holder.binding.itemTile.addOnLayoutChangeListener { view, _, _, _, _, _, _, _, _ ->
             view.pivotX = view.width / 2f
@@ -50,14 +53,18 @@ class LibraryItemAdapter(private val covers: LibraryCoverLoader, private val liv
 
     override fun onBindViewHolder(holder: Holder, position: Int) {
         clearDetails(holder)
-        holder.itemView.contentDescription = getItem(position).name
+        val item = getItem(position)
+        holder.item = item
+        holder.itemView.contentDescription = item.name
         applyFocus(holder, holder.binding.root.hasFocus(), animate = false)
         requestDetails()
     }
 
     override fun onBindViewHolder(holder: Holder, position: Int, payloads: MutableList<Any>) {
         if (payloads.isNotEmpty() && payloads.all { it == PROGRESS }) {
-            if (holder.hasDetails) holder.binding.itemProgress.permille = getItem(position).progressPermille
+            val item = getItem(position)
+            holder.item = item
+            if (holder.hasDetails) holder.binding.itemProgress.permille = item.progressPermille
         } else onBindViewHolder(holder, position)
     }
 
@@ -68,21 +75,26 @@ class LibraryItemAdapter(private val covers: LibraryCoverLoader, private val liv
 
     /** The parent calls this only for a card visible after scrolling has stopped. */
     fun bindDetails(holder: Holder): Boolean {
-        if (holder.hasDetails || holder.bindingAdapter !== this) return false
-        val item = currentList.getOrNull(holder.bindingAdapterPosition) ?: return false
+        if (holder.hasDetails || holder.bindingAdapter !== this || holder.bindingAdapterPosition == RecyclerView.NO_POSITION) return false
+        val item = holder.item ?: return false
         holder.hasDetails = true
         holder.itemView.contentDescription = null
-        holder.binding.itemName.text = if (live) item.name else MediaTitle.label(item.name)
+        holder.binding.itemName.text = if (category == LibraryCategory.LIVE) item.name else MediaTitle.label(item.name)
         holder.binding.itemProgress.permille = item.progressPermille
         val width = LIBRARY_TILE_WIDTH_PT.pt
         val height = (LIBRARY_TILE_WIDTH_PT * 9f / 16f).pt.toInt().coerceAtLeast(1)
-        holder.cover = if (live) covers.bindChannel(holder.binding.itemImage, item, width, height, awaitIdle)
-            else covers.bind(holder.binding.itemImage, item, kicker, width, height, awaitIdle)
+        val view = holder.binding.itemImage
+        holder.cover = when (category) {
+            LibraryCategory.LIVE -> covers.bindChannel(view, item, width, height, awaitIdle)
+            LibraryCategory.SERIES -> covers.bindSeries(view, item, kicker, width, height, awaitIdle)
+            else -> covers.bind(view, item, kicker, width, height, awaitIdle)
+        }
         return true
     }
 
     override fun onViewRecycled(holder: Holder) {
         clearDetails(holder)
+        holder.item = null
         holder.itemView.contentDescription = null
         applyFocus(holder, false, animate = false)
         super.onViewRecycled(holder)

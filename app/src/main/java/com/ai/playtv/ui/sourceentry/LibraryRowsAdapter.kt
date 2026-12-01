@@ -110,7 +110,9 @@ class LibraryRowsAdapter(
     fun animateFocus(): Boolean = SystemClock.uptimeMillis() - lastNavigationMs >= QUIET_MS ||
         scrollBehavior?.isSinglePress != false
 
-    suspend fun awaitIdle() { artworkReady.first { it } }
+    suspend fun awaitIdle() {
+        while (!artworkReady.value) artworkReady.first { it }
+    }
 
     fun requestDetails() = scheduleDetails(0L)
 
@@ -161,8 +163,7 @@ class LibraryRowsAdapter(
         Holder(ViewLibraryShelfBinding.inflate(LayoutInflater.from(parent.context), parent, false)).also {
             it.binding.shelfRow.itemAnimator = null
             it.binding.shelfRow.setHasFixedSize(true)
-            // Keep visible cards still; scroll the shelf only when the next card leaves the viewport.
-            it.binding.shelfRow.setFocusScrollStrategy(BaseGridView.FOCUS_SCROLL_ITEM)
+            it.binding.shelfRow.setFocusScrollStrategy(BaseGridView.FOCUS_SCROLL_ALIGNED)
             it.binding.shelfRow.setSmoothScrollByBehavior(scrollBehavior)
             it.binding.shelfRow.setSmoothScrollMaxPendingMoves(3)
             it.binding.shelfRow.addOnScrollListener(scrollListener)

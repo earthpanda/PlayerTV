@@ -36,8 +36,8 @@ object ImageLoader {
         bind(view, url, options, null, listener)
     }
 
-    fun loadFile(view: ImageView, file: File, options: ImageLoadOptions, fallback: Bitmap? = null) =
-        bind(view, file, options, fallback, null)
+    fun loadFile(view: ImageView, file: File, options: ImageLoadOptions, fallback: Bitmap? = null,
+        listener: ((ImageLoadResult) -> Unit)? = null) = bind(view, file, options, fallback, listener)
 
     fun loadBitmap(view: ImageView, bitmap: Bitmap, options: ImageLoadOptions,
         listener: ((ImageLoadResult) -> Unit)? = null) = bind(view, bitmap, options, null, listener)
