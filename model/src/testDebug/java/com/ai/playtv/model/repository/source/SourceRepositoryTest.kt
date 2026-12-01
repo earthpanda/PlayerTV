@@ -10,6 +10,7 @@ import com.google.gson.JsonObject
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.flow.first
@@ -69,6 +70,79 @@ class SourceRepositoryTest {
         val hls = repo.discover("https://example.org/playlist")
         assertEquals(1, hls.items.size)
         assertEquals(SourceKind.HLS, hls.items.single().kind)
+    }
+
+    @Test fun githubTextProxyKeepsOriginalBaseForRelativeLinks() = runBlocking {
+        val fake = FakeService()
+        val url = "https://raw.githubusercontent.com/example/repo/main/list.m3u"
+        val requests = mutableListOf<String>()
+        fake.beforeContent = {
+            requests.add(it)
+            if (it.startsWith("https://ghfast.top/") || it.startsWith("https://ghproxy.net/")) delay(1_000)
+        }
+        fake.bodies["https://ghproxy.com/$url"] = "text/plain" to
+            "#EXTM3U\n#EXTINF:-1,Example\nvideo.mp4\n"
+        val result = SourceRepository(fake).discover(url)
+        assertEquals(listOf("https://raw.githubusercontent.com/example/repo/main/video.mp4"), result.items.map { it.url })
+        assertTrue("https://ghproxy.com/$url" in requests)
+        assertFalse(url in requests)
+    }
+
+    @Test fun githubTextProxyFailureFallsBackAndParameterizedUrlsRemainDirect() = runBlocking {
+        val fake = FakeService()
+        val url = "https://raw.githubusercontent.com/example/repo/main/list.m3u"
+        val requests = mutableListOf<String>()
+        fake.beforeContent = { requests.add(it) }
+        fake.statuses["https://ghfast.top/$url"] = 503
+        fake.bodies[url] = "text/plain" to "#EXTM3U\n#EXTINF:-1,Example\nhttps://example.org/video.mp4\n"
+        fake.bodies["$url?token=example"] = fake.bodies.getValue(url)
+        val repo = SourceRepository(fake)
+        assertEquals("https://example.org/video.mp4", repo.discover(url).items.single().url)
+        assertEquals(setOf("https://ghfast.top/$url", "https://ghproxy.com/$url", "https://ghproxy.net/$url", url), requests.toSet())
+        requests.clear()
+        assertEquals("https://example.org/video.mp4", repo.discover("$url?token=example").items.single().url)
+        assertEquals(listOf("$url?token=example"), requests)
+    }
+
+    @Test fun githubTextProxyRejectsHtmlAndUsesAnotherResponse() = runBlocking {
+        val fake = FakeService()
+        val url = "https://raw.githubusercontent.com/example/repo/main/list.m3u"
+        fake.bodies["https://ghfast.top/$url"] = "text/html" to "Proxy landing page"
+        fake.bodies["https://ghproxy.com/$url"] = "text/plain" to
+            "#EXTM3U\n#EXTINF:-1,Example\nhttps://example.org/video.mp4\n"
+        assertEquals("https://example.org/video.mp4", SourceRepository(fake).discover(url).items.single().url)
+    }
+
+    @Test fun githubDiscoveryReusesItsSelectedProxyForFollowingFiles() = runBlocking {
+        val fake = FakeService()
+        val requests = mutableListOf<String>()
+        fake.beforeContent = { requests.add(it) }
+        val root = "https://raw.githubusercontent.com/example/repo/HEAD/"
+        fake.bodies["https://ghfast.top/${root}README.md"] = "text/plain" to "[list](list.m3u)"
+        fake.bodies["https://ghfast.top/${root}list.m3u"] = "text/plain" to
+            "#EXTM3U\n#EXTINF:-1,Example\nhttps://example.org/video.mp4\n"
+        val result = SourceRepository(fake).discover("https://github.com/example/repo")
+        assertTrue(result.items.any { it.url == "https://example.org/video.mp4" })
+        assertTrue("https://ghfast.top/${root}list.m3u" in requests)
+        assertFalse("https://ghproxy.com/${root}list.m3u" in requests)
+        assertFalse("https://ghproxy.net/${root}list.m3u" in requests)
+    }
+
+    @Test fun githubTextProxyTimeoutFallsBackWithoutChangingPlaybackUrl() = runBlocking {
+        val fake = FakeService()
+        val url = "https://raw.githubusercontent.com/example/repo/main/list.m3u"
+        val requests = mutableListOf<String>()
+        fake.beforeContent = { request ->
+            requests.add(request)
+            if (request != url) delay(5_000)
+        }
+        fake.bodies[url] = "text/plain" to "#EXTM3U\n#EXTINF:-1,Example\nhttps://example.org/video.mp4\n"
+        val repo = SourceRepository(fake)
+        assertEquals("https://example.org/video.mp4", repo.discover(url).items.single().url)
+        assertEquals(4, requests.size)
+        requests.clear()
+        assertEquals(url, repo.playbackUrl(url))
+        assertEquals(listOf(url), requests)
     }
 
     @Test fun readmeFollowsOneLinkedPageAndParsesItsSourcesBeforeRepositoryApi() = runBlocking {
@@ -184,6 +258,36 @@ class SourceRepositoryTest {
         val bad = repository.discover("https://example.org/bad.json")
         assertTrue(bad.partial)
         assertFalse(bad.emptyVerified)
+    }
+
+    @Test fun jsonCatalogImportsExplicitChannelsWithoutFetchingEachStream() = runBlocking {
+        val fake = FakeService()
+        val requests = mutableListOf<String>()
+        fake.beforeContent = { requests.add(it) }
+        fake.bodies["https://example.org/catalog.json"] = "application/json" to """
+            {"live":[{"name":"News","url":"https://example.org/live.m3u8","group":"News group","tvg_id":"news"},
+                     {"name":"Unsupported","url":"http://example.org/old.m3u8"}],
+             "vod":[{"name":"Film","url":"https://example.org/film.mp4","group":"Movies"}],
+             "other":[{"url":"https://example.org/ignored.mp4"}]}
+        """.trimIndent()
+        val result = SourceRepository(fake).discover("https://example.org/catalog.json")
+        assertEquals(listOf("https://example.org/live.m3u8", "https://example.org/film.mp4"), result.items.map { it.url })
+        assertEquals(listOf("News", "Film"), result.items.map { it.name })
+        assertEquals("news", result.items.first().channelId)
+        assertEquals(listOf("News group"), result.items.first().folder)
+        assertTrue(result.partial)
+        assertEquals(listOf("https://example.org/catalog.json"), requests)
+    }
+
+    @Test fun jsonCatalogEmptyAndMissingUrlAreNotConfused() = runBlocking {
+        val fake = FakeService()
+        fake.bodies["https://example.org/empty-catalog.json"] = "application/json" to """{"live":[],"vod":[]}"""
+        fake.bodies["https://example.org/bad-catalog.json"] = "application/json" to """{"live":[{"name":"Missing"}]}"""
+        val repo = SourceRepository(fake)
+        assertTrue(repo.discover("https://example.org/empty-catalog.json").emptyVerified)
+        val invalid = repo.discover("https://example.org/bad-catalog.json")
+        assertTrue(invalid.partial)
+        assertFalse(invalid.emptyVerified)
     }
 
     @Test fun jsonConfigFollowsNestedConfigsAndLiveListsWithoutTreatingOtherFieldsAsSources() = runBlocking {

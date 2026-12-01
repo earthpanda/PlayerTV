@@ -6,9 +6,11 @@ import com.google.gson.stream.JsonToken
 import java.io.IOException
 import java.io.StringReader
 
-/** Only the static configuration and live-list fields have source semantics here. */
+/** Recognized static configuration references and explicit media catalog entries. */
 internal object SourceJsonRules {
-    data class Reference(val url: String, val live: Boolean, val name: String?)
+    enum class ReferenceType { CONFIG, LIVE_LIST, CATALOG }
+    data class Reference(val url: String, val type: ReferenceType, val name: String?,
+        val group: String? = null, val channelId: String? = null)
     data class Parsed(val references: List<Reference>, val truncated: Boolean, val recognized: Boolean)
 
     fun parse(text: String): Parsed {
@@ -22,8 +24,14 @@ internal object SourceJsonRules {
                 reader.beginObject()
                 while (reader.hasNext()) {
                     val field = reader.nextName()
-                    if ((field != "urls" && field != "lives") || reader.peek() != JsonToken.BEGIN_ARRAY) {
-                        if (field == "urls" || field == "lives") truncated = true
+                    val type = when (field) {
+                        "urls" -> ReferenceType.CONFIG
+                        "lives" -> ReferenceType.LIVE_LIST
+                        "live", "vod" -> ReferenceType.CATALOG
+                        else -> null
+                    }
+                    if (type == null || reader.peek() != JsonToken.BEGIN_ARRAY) {
+                        if (type != null) truncated = true
                         reader.skipValue()
                         continue
                     }
@@ -33,18 +41,22 @@ internal object SourceJsonRules {
                         if (reader.peek() != JsonToken.BEGIN_OBJECT) { truncated = true; reader.skipValue(); continue }
                         var url: String? = null
                         var name: String? = null
+                        var group: String? = null
+                        var channelId: String? = null
                         reader.beginObject()
                         while (reader.hasNext()) {
                             val key = reader.nextName()
                             when {
                                 key == "url" && reader.peek() == JsonToken.STRING -> url = reader.nextString()
                                 key == "name" && reader.peek() == JsonToken.STRING -> name = reader.nextString()
+                                type == ReferenceType.CATALOG && key == "group" && reader.peek() == JsonToken.STRING -> group = reader.nextString()
+                                type == ReferenceType.CATALOG && key == "tvg_id" && reader.peek() == JsonToken.STRING -> channelId = reader.nextString()
                                 else -> reader.skipValue()
                             }
                         }
                         reader.endObject()
                         if (!url.isNullOrBlank()) {
-                            if (references.size < MAX_IMPORTED_SOURCES) references.add(Reference(url, field == "lives", name))
+                            if (references.size < MAX_IMPORTED_SOURCES) references.add(Reference(url, type, name, group, channelId))
                             else truncated = true
                         } else truncated = true
                     }

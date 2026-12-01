@@ -4,12 +4,20 @@ import com.ai.playtv.model.bean.domain.source.*
 import com.ai.playtv.model.network.service.source.GithubSourceService
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import java.io.IOException
 import java.net.URI
+import kotlin.coroutines.AbstractCoroutineContextElement
+import kotlin.coroutines.CoroutineContext
 import kotlin.coroutines.coroutineContext
 
 /** Page-scoped, bounded discovery. Results are candidates, not playback guarantees. */
@@ -19,7 +27,18 @@ class SourceRepository(private val service: GithubSourceService) {
     private val maxItems = MAX_IMPORTED_SOURCES
     private val maxMarkdown = 12
 
+    private class DiscoveryProxy : AbstractCoroutineContextElement(Key) {
+        companion object Key : CoroutineContext.Key<DiscoveryProxy>
+        val mutex = Mutex()
+        var prefix: String? = null // null = not selected; empty = direct access
+    }
+
     suspend fun discover(input: String, onUpdate: suspend (SourceDiscovery) -> Unit = {}): SourceDiscovery {
+        val selection = coroutineContext[DiscoveryProxy] ?: DiscoveryProxy()
+        return withContext(selection) { discoverInSession(input, onUpdate) }
+    }
+
+    private suspend fun discoverInSession(input: String, onUpdate: suspend (SourceDiscovery) -> Unit): SourceDiscovery {
         val uri = SourceRules.checkedUrl(input)
         val parts = uri.path.trim('/').split('/').filter { it.isNotEmpty() }
         if (uri.host.equals("github.com", true) && parts.size == 2) return repository(parts[0], parts[1].removeSuffix(".git"), onUpdate)
@@ -486,8 +505,16 @@ class SourceRepository(private val service: GithubSourceService) {
                 val parsed = SourceJsonRules.parse(fetched.text ?: throw IOException("Missing JSON content"))
                 recognized = recognized || parsed.recognized
                 partial = partial || parsed.truncated || !parsed.recognized
+                val catalogBatch = mutableListOf<ImportedSource>()
+                suspend fun flushCatalog() {
+                    if (catalogBatch.isNotEmpty()) {
+                        deliver(catalogBatch.toList(), folder)
+                        catalogBatch.clear()
+                    }
+                }
                 for (reference in parsed.references) {
                     coroutineContext.ensureActive()
+                    if (reference.type != SourceJsonRules.ReferenceType.CATALOG) flushCatalog()
                     if (full()) { partial = true; break }
                     val target = try { SourceRules.checkedUrl(URI(fetched.finalUrl).resolve(reference.url).toString()) }
                         catch (_: IllegalArgumentException) { partial = true; continue }
@@ -495,13 +522,23 @@ class SourceRepository(private val service: GithubSourceService) {
                     val path = target.path.orEmpty()
                     val nested = folder + (reference.name?.trim()?.takeIf { it.isNotEmpty() } ?: fileName(target.toString()))
                     when {
+                        reference.type == SourceJsonRules.ReferenceType.CATALOG -> {
+                            val named = item(target.toString(), SourceKind.UNKNOWN).let { source ->
+                                source.copy(name = reference.name?.trim()?.takeIf { it.isNotEmpty() }?.take(256) ?: source.name,
+                                    channelId = reference.channelId?.trim()?.takeIf { it.isNotEmpty() && it.length <= 256 },
+                                    folder = reference.group?.trim()?.takeIf { it.isNotEmpty() }?.let { listOf(it) })
+                            }
+                            catalogBatch.add(named)
+                            if (catalogBatch.size >= 50) flushCatalog()
+                        }
                         SourceRules.isJson(path) -> scan(target.toString(), depth + 1, folder = nested)
-                        !reference.live && !SourceRules.candidate(path) && path.substringAfterLast('/').contains('.').not() ->
+                        reference.type == SourceJsonRules.ReferenceType.CONFIG && !SourceRules.candidate(path) && path.substringAfterLast('/').contains('.').not() ->
                             scan(target.toString(), depth + 1, folder = nested)
-                        reference.live || SourceRules.candidate(path) -> scanLive(target, reference.name, folder)
+                        reference.type == SourceJsonRules.ReferenceType.LIVE_LIST || SourceRules.candidate(path) -> scanLive(target, reference.name, folder)
                         else -> partial = true
                     }
                 }
+                flushCatalog()
             } catch (e: IOException) {
                 if (required) throw e
                 partial = true
@@ -548,7 +585,7 @@ class SourceRepository(private val service: GithubSourceService) {
             coroutineContext.ensureActive()
             current = SourceRules.checkedUrl(current).toString()
             if (!visited.add(current)) throw IOException("Redirect loop")
-            val response = service.content(current)
+            val response = contentForDiscovery(current, readText && !probeTransport)
             val body = response.body()
             val errorBody = response.errorBody()
             try {
@@ -596,6 +633,98 @@ class SourceRepository(private val service: GithubSourceService) {
             }
         }
         throw IOException("Too many redirects")
+    }
+
+    /** Accelerate public GitHub text files while keeping their original URL as the parsing base. */
+    private suspend fun contentForDiscovery(url: String, readText: Boolean): retrofit2.Response<okhttp3.ResponseBody> {
+        val uri = URI(url)
+        val path = uri.path.orEmpty()
+        val supported = readText && uri.scheme.equals("https", true) &&
+            uri.host.equals("raw.githubusercontent.com", true) && uri.userInfo == null && uri.rawQuery == null &&
+            (SourceRules.isMarkdown(path) || SourceRules.isJson(path) ||
+                listOf(".txt", ".m3u", ".m3u8", ".mpd").any { path.endsWith(it, true) })
+        val selection = coroutineContext[DiscoveryProxy]
+        if (supported && selection != null) return selection.mutex.withLock {
+            suspend fun close(response: retrofit2.Response<okhttp3.ResponseBody>?) {
+                withContext(NonCancellable + Dispatchers.IO) { response?.body()?.close(); response?.errorBody()?.close() }
+            }
+            fun usable(response: retrofit2.Response<okhttp3.ResponseBody>?): Boolean {
+                val body = response?.body()
+                return response != null && response.isSuccessful && body != null &&
+                    !body.contentType().toString().startsWith("text/html", true)
+            }
+            val prefix = selection.prefix
+            if (prefix != null) {
+                if (prefix.isNotEmpty()) {
+                    var received: retrofit2.Response<okhttp3.ResponseBody>? = null
+                    var handedOff = false
+                    try {
+                        val response = try {
+                            withTimeoutOrNull(2_000L) { service.content(prefix + url).also { received = it } }
+                        } catch (_: IOException) { null }
+                        if (usable(response)) {
+                            handedOff = true
+                            return@withLock response!!
+                        }
+                    } finally {
+                        if (!handedOff) close(received)
+                    }
+                }
+                return@withLock service.content(url)
+            }
+            val selected = coroutineScope {
+                val prefixes = listOf("https://ghfast.top/", "https://ghproxy.com/", "https://ghproxy.net/")
+                val responses = Channel<Pair<String, retrofit2.Response<okhttp3.ResponseBody>?>>(Channel.UNLIMITED)
+                val jobs = prefixes.map { prefix ->
+                    launch {
+                        var response: retrofit2.Response<okhttp3.ResponseBody>? = null
+                        try {
+                            response = try { service.content(prefix + url) } catch (_: IOException) { null }
+                            if (responses.trySend(prefix to response).isSuccess) response = null
+                        } finally {
+                            close(response)
+                        }
+                    }
+                }
+                var winner: retrofit2.Response<okhttp3.ResponseBody>? = null
+                var winnerPrefix: String? = null
+                try {
+                    try {
+                        withTimeoutOrNull(2_000L) {
+                            repeat(prefixes.size) {
+                                val (candidate, response) = responses.receive()
+                                // Redirects and HTML error pages cannot stand in for the requested raw file.
+                                if (usable(response)) {
+                                    winner = response
+                                    winnerPrefix = candidate
+                                    return@withTimeoutOrNull
+                                }
+                                close(response)
+                            }
+                        }
+                    } finally {
+                        withContext(NonCancellable) {
+                            jobs.forEach { it.cancel() }
+                            jobs.forEach { it.cancelAndJoin() }
+                            while (true) {
+                                val pending = responses.tryReceive()
+                                if (pending.isFailure) break
+                                close(pending.getOrNull()?.second)
+                            }
+                            responses.close()
+                        }
+                    }
+                    coroutineContext.ensureActive()
+                } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                    close(winner)
+                    throw cancelled
+                }
+                selection.prefix = winnerPrefix ?: ""
+                winner
+            }
+            selected ?: service.content(url)
+        }
+        return service.content(url)
     }
     private fun item(url: String, kind: SourceKind): ImportedSource {
         val uri = SourceRules.checkedUrl(url)
