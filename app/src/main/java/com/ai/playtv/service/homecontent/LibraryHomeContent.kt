@@ -32,8 +32,8 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /**
- * Debug desktop content (docs/feature/gentv-desktop-display.md). For a trusted GenTV with a non-empty
- * library: a `media_row` of the latest unfinished video, the latest watched live channel and the latest
+ * Desktop content (docs/feature/gentv-desktop-display.md). For GenTV with a non-empty library:
+ * a `media_row` of the latest unfinished video, the latest watched live channel and the latest
  * used source in the home card styles, then the three shortcuts. Otherwise null, so the service sends
  * the public shortcuts; a host that shows `summary` icons gets them once the icons are supplied.
  *
@@ -53,10 +53,8 @@ class LibraryHomeContent(private val context: Context, private val library: Home
 
     fun snapshot(request: HomeContentRequest): JSONObject? {
         val images = mutableListOf<Uri>()
-        val snapshot = if (GenTvHostTrust.isTrusted(context, request.hostUid)) {
-            val cards = read(SNAPSHOT_BUDGET_MS) { card(it, request.chinese) }
-            if (cards != null && cards.any { it != null }) row(request, cards, images) else null
-        } else null
+        val cards = read(SNAPSHOT_BUDGET_MS) { card(it, request.chinese) }
+        val snapshot = if (cards != null && cards.any { it != null }) row(request, cards, images) else null
         val result = snapshot ?: if (request.itemIcon && request.shortcuts.all { HomeCardArt.hasIcon(it.id) }) {
             HomeContentService.summary(request.appName, JSONArray().apply {
                 request.shortcuts.forEach { shortcut -> put(shortcutItem(request, shortcut, images)) }
@@ -68,7 +66,7 @@ class LibraryHomeContent(private val context: Context, private val library: Home
 
     /**
      * The file for a provider read by [uid], or null when the path is unknown, stale or not allowed.
-     * Public shortcut images need only the GenTV package; library images need the trusted host.
+     * All card images use the same GenTV package check.
      */
     fun image(segments: List<String>, uid: Int): File? {
         if (segments.size != 3 || !GenTvHostTrust.isHost(context, uid)) return null
@@ -81,7 +79,7 @@ class LibraryHomeContent(private val context: Context, private val library: Home
             kind == "card" && shortcut && token == ART_VERSION -> cached("card-$slot", token, Bitmap.CompressFormat.JPEG) {
                 HomeCardArt.shortcut(context, slot)
             }
-            kind == "card" && slot in LIBRARY_SLOTS && GenTvHostTrust.isTrusted(context, uid) -> {
+            kind == "card" && slot in LIBRARY_SLOTS -> {
                 val card = read(IMAGE_BUDGET_MS) { cards -> card(cards, chinese = false).getOrNull(LIBRARY_SLOTS.indexOf(slot)) } ?: return null
                 if (card.token != token) return null // Changed since that snapshot; the next one has the new path.
                 cached("card-$slot", token, Bitmap.CompressFormat.JPEG) { render(card) }

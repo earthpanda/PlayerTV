@@ -35,8 +35,6 @@ data class HomeShortcut(val id: String, val title: String, val subtitle: String)
 
 /** What the host asked for, already checked to come from [HomeContentActions.HOST_PACKAGE]. */
 data class HomeContentRequest(
-    /** Calling UID of the request; personal content additionally needs its signing certificate trusted. */
-    val hostUid: Int,
     val chinese: Boolean,
     /** Flattened [HomeContentActionActivity] that every actionable item opens. */
     val activity: String,
@@ -60,8 +58,8 @@ interface HomeContentSource {
 }
 
 /**
- * Bound GHCP provider. Without a [HomeContentSource] it exposes only the public shortcuts, never
- * saved sources or viewing history; the debug variant adds the library row for a trusted host.
+ * Bound GHCP provider. [HomeContentSource] supplies the library row after Android confirms the
+ * GenTV caller's package. The service provides public shortcuts when no library snapshot is available.
  */
 class HomeContentService : Service() {
     private lateinit var worker: HandlerThread
@@ -82,7 +80,7 @@ class HomeContentService : Service() {
 
     private fun handleRequest(request: Message): Boolean {
         if (request.what != 1 || request.replyTo == null) return true
-        if (packageManager.getPackagesForUid(request.sendingUid)?.contains(HomeContentActions.HOST_PACKAGE) != true) return true
+        if (!GenTvHostTrust.isHost(this, request.sendingUid)) return true
         if (request.data.getInt("protocolMajor", 0) != 1) return true
 
         val locale = request.data.getString("locale").orEmpty()
@@ -97,7 +95,7 @@ class HomeContentService : Service() {
             val activity = ComponentName(this, HomeContentActionActivity::class.java).flattenToShortString()
             val shortcuts = shortcuts(chinese)
             val personal = try {
-                (application as? HomeContentSource)?.snapshot(HomeContentRequest(request.sendingUid, chinese, activity,
+                (application as? HomeContentSource)?.snapshot(HomeContentRequest(chinese, activity,
                     request.data.getBoolean("itemIcon", false), shortcuts, appName))
             } catch (_: RuntimeException) {
                 null // The public shortcuts stay available when the library cannot be read.

@@ -4,6 +4,7 @@ import android.app.Activity
 import android.content.Intent
 import android.os.Bundle
 import com.ai.playtv.model.repository.source.SourceRules
+import com.ai.playtv.service.homecontent.HomeContentActions
 
 /** Receives a user-selected source from the TV launcher, without a public URL navigation route. */
 class ShareSourceImportActivity : Activity() {
@@ -11,7 +12,7 @@ class ShareSourceImportActivity : Activity() {
         super.onCreate(savedInstanceState)
         if (savedInstanceState != null) { finish(); return }
         val source = try {
-            if (callingPackage != "com.gentv.tv" || intent?.action != ShareSourceHandoff.ACTION) null
+            if (callingPackage != HomeContentActions.HOST_PACKAGE || intent?.action != ShareSourceHandoff.ACTION) null
             else intent.getStringExtra(Intent.EXTRA_TEXT)?.let { SourceRules.checkedUrl(it).toString() }
         } catch (_: RuntimeException) { null } catch (_: java.net.URISyntaxException) { null }
         if (source != null) {
