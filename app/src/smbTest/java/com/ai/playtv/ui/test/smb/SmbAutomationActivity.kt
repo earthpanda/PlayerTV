@@ -1,9 +1,11 @@
 package com.ai.playtv.ui.test.smb
 
+import android.media.MediaPlayer
 import android.net.LocalServerSocket
 import android.os.Bundle
 import android.os.ParcelFileDescriptor
 import android.os.Process
+import android.os.SystemClock
 import android.util.Log
 import android.view.SurfaceHolder
 import android.view.SurfaceView
@@ -17,6 +19,7 @@ import com.ai.playback.SeekMode
 import com.ai.playback.SmbCredentials
 import com.ai.playback.SmbMediaSource
 import com.ai.playback.SmbSession
+import com.ai.playback.VideoEffect
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -90,12 +93,18 @@ class SmbAutomationActivity : ComponentActivity(), SurfaceHolder.Callback {
         val subtitleTrack = config.optInt("subtitleTrack", -1)
         val expectText = config.optBoolean("expectText")
         val expectDisconnect = config.optBoolean("expectDisconnect")
+        val playToEnd = config.optBoolean("playToEnd")
         val usesSmb = networkUrl.isEmpty() && !localSample
         val auth = SmbCredentials(config.optString("user"), config.optString("password"))
         val rounds = config.optInt("rounds", 3).coerceIn(1, 50)
         val playSeconds = config.optInt("playSeconds", 3).coerceIn(1, 60)
         stage = "surface"
         val holder = withTimeout(10_000) { surfaceReady.await() }
+        if (config.optBoolean("platformLocalSample")) {
+            check(localSample)
+            playPlatformSample(File(cacheDir, localFile), holder, output)
+            return
+        }
         repeat(rounds) { index ->
             val started = System.nanoTime()
             var result: JSONObject? = null
@@ -127,6 +136,34 @@ class SmbAutomationActivity : ComponentActivity(), SurfaceHolder.Callback {
                         it.generation == generation && (it.phase == PlaybackPhase.PLAYING || it.phase == PlaybackPhase.FAILED)
                     } }
                     check(first.phase == PlaybackPhase.PLAYING) { "play failed" }
+                    if (config.optBoolean("verifyGrayscaleToggle")) {
+                        stage = "enable-grayscale"
+                        check(player.setVideoEffect(VideoEffect.GRAYSCALE) is CommandResult.Accepted)
+                        val gray = withTimeout(10_000) {
+                            player.state.first {
+                                it.generation == generation && it.videoEffect == VideoEffect.GRAYSCALE &&
+                                    it.processedVideoFrames >= 10L
+                            }
+                        }
+                        stage = "disable-grayscale"
+                        check(player.setVideoEffect(VideoEffect.NONE) is CommandResult.Accepted)
+                        val color = withTimeout(10_000) {
+                            player.state.first { it.generation == generation && it.videoEffect == VideoEffect.NONE }
+                        }
+                        stage = "play-after-grayscale"
+                        val continued = withTimeout(10_000) {
+                            player.state.first { it.generation == generation && it.positionMs >= color.positionMs + 1_000L }
+                        }
+                        val later = withTimeout(10_000) {
+                            player.state.first { it.generation == generation && it.positionMs >= continued.positionMs + 1_000L }
+                        }
+                        check(later.processedVideoFrames == continued.processedVideoFrames)
+                        withContext(Dispatchers.IO) {
+                            output.println(JSONObject().put("result", "grayscale-toggle")
+                                .put("round", index + 1).put("grayFrames", gray.processedVideoFrames)
+                                .put("framesAfterDisable", later.processedVideoFrames).put("positionMs", later.positionMs))
+                        }
+                    }
                     if (config.optBoolean("capture") && subtitleTrack < 0) {
                         withContext(Dispatchers.IO) {
                             output.println(JSONObject().put("round", index + 1).put("result", "playing")
@@ -152,7 +189,31 @@ class SmbAutomationActivity : ComponentActivity(), SurfaceHolder.Callback {
                                 .put("positionMs", selected.positionMs))
                         }
                     }
-                    if (expectDisconnect) {
+                    if (playToEnd) {
+                        stage = "play-to-end"
+                        val playStarted = SystemClock.elapsedRealtime()
+                        var lastReport = playStarted - 1000L
+                        val terminal = withTimeout(240_000) {
+                            player.state.first { snapshot ->
+                                if (snapshot.generation != generation) return@first false
+                                val now = SystemClock.elapsedRealtime()
+                                if (now - lastReport >= 1000L) {
+                                    lastReport = now
+                                    withContext(Dispatchers.IO) {
+                                        output.println(JSONObject().put("round", index + 1).put("result", "progress")
+                                            .put("phase", snapshot.phase.name).put("positionMs", snapshot.positionMs)
+                                            .put("wallMs", now - playStarted).put("droppedFrames", snapshot.droppedVideoFrames))
+                                    }
+                                }
+                                snapshot.phase == PlaybackPhase.ENDED || snapshot.phase == PlaybackPhase.FAILED
+                            }
+                        }
+                        check(terminal.phase == PlaybackPhase.ENDED) { "playback failed before end of stream" }
+                        result = JSONObject().put("round", index + 1).put("result", "ended")
+                            .put("dialect", dialect).put("positionMs", terminal.positionMs)
+                            .put("durationMs", terminal.durationMs).put("wallMs", SystemClock.elapsedRealtime() - playStarted)
+                            .put("droppedFrames", terminal.droppedVideoFrames)
+                    } else if (expectDisconnect) {
                         stage = "disconnect"
                         withContext(Dispatchers.IO) {
                             output.println(JSONObject().put("round", index + 1).put("result", "playing"))
@@ -207,6 +268,47 @@ class SmbAutomationActivity : ComponentActivity(), SurfaceHolder.Callback {
             withContext(Dispatchers.IO) { output.println(report) }
         }
         withContext(Dispatchers.IO) { output.println(JSONObject().put("result", "complete").put("rounds", rounds)) }
+    }
+
+    private suspend fun playPlatformSample(file: File, holder: SurfaceHolder, output: PrintWriter) {
+        val player = MediaPlayer()
+        val prepared = CompletableDeferred<Unit>()
+        val completed = CompletableDeferred<Unit>()
+        try {
+            player.setOnPreparedListener { prepared.complete(Unit) }
+            player.setOnCompletionListener { completed.complete(Unit) }
+            player.setOnErrorListener { _, what, extra ->
+                val failure = IllegalStateException("Platform MediaPlayer error $what/$extra")
+                prepared.completeExceptionally(failure)
+                completed.completeExceptionally(failure)
+                true
+            }
+            stage = "platform-prepare"
+            player.setSurface(holder.surface)
+            ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY).use {
+                player.setDataSource(it.fileDescriptor)
+            }
+            player.prepareAsync()
+            withTimeout(30_000) { prepared.await() }
+            stage = "platform-play-to-end"
+            val started = SystemClock.elapsedRealtime()
+            player.start()
+            withTimeout(240_000) { completed.await() }
+            val elapsed = SystemClock.elapsedRealtime() - started
+            val metrics = player.metrics
+            val duration = player.duration
+            val width = player.videoWidth
+            val height = player.videoHeight
+            withContext(Dispatchers.IO) {
+                output.println(JSONObject().put("result", "ended").put("wallMs", elapsed)
+                    .put("durationMs", duration).put("width", width).put("height", height)
+                    .put("frames", metrics?.getLong(MediaPlayer.MetricsConstants.FRAMES, -1))
+                    .put("droppedFrames", metrics?.getLong(MediaPlayer.MetricsConstants.FRAMES_DROPPED, -1)))
+                output.println(JSONObject().put("result", "complete").put("rounds", 1))
+            }
+        } finally {
+            player.release()
+        }
     }
 
     override fun surfaceCreated(holder: SurfaceHolder) { surfaceReady.complete(holder) }
