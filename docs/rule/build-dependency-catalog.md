@@ -3,7 +3,7 @@
 机器可读的真实声明在 [版本目录](../../gradle/libs.versions.toml)、根/四模块 Gradle 与 [settings](../../settings.gradle.kts)。初始化记录见 [.template-lock.json](../../.template-lock.json)，不引用外部原工程。
 
 - 模板版本：0.4.0；能力：none；工具库：com.blankj:utilcodex:1.31.1。
-- 播放器：`com.ai.media:playback-android`，仅声明在 app；从 PlayTV 内 `sdk-maven` 仓库解析。实验输入与已有产物的选择及 `-UseExistingSdk` 的适用条件见 AGENTS。打包后校验 APK 的 `arm64-v8a` 和 `armeabi-v7a` 库与选中 AAR 一致；具体命令与进程边界见 AGENTS。需要发布 SDK 时需准备两个 ABI 的开发库，脚本不会自动下载。SDK 候选最低 API 26，设备验证状态以功能记录为准。
+- 播放器：使用本仓库提供的二进制依赖，打包前校验完整性，打包后校验 APK 内两种架构的原生库。
 - 初始化时 AAR `fb04deaa5f3bb147915dcf5da98bb74ffcb9b7500f303b90df20d4e95077453d` 是历史 arm64 产物，并非当前打包来源或验收证明。正式分发仍需独立版本和验收。
 - 构建组合：AGP/Kotlin 见版本目录；Gradle 8.13、JDK 17、compile/target/min SDK 35/35/26。
 - Gradle 版本采用 AGP 8.13 文档给出的默认/最低 8.13；并非复制源项目的 Wrapper 9.2.1。完整组合尚未构建验证。
@@ -19,7 +19,7 @@
 
 后续网络/图片能力的默认方案见本文末尾，以下清单只反映本次实际生成的依赖，不因存在规则就视为已启用。
 
-
+- 播放依赖保存在仓库内，供构建直接解析。
 - 阿里云 HTTP public: `http://maven.aliyun.com/nexus/content/groups/public/`（显式允许 HTTP）
 - 阿里云 jcenter: `http://maven.aliyun.com/nexus/content/repositories/jcenter`（显式允许 HTTP）
 - 阿里云 HTTPS public: `https://maven.aliyun.com/repository/public`
@@ -52,14 +52,14 @@
 
 - `network`：已接入模板源码及 OkHttp 4.12.0、Retrofit/converter-gson 2.9.0、Gson 2.10.1；debug 地址解析调用。
 - `image`：已接入 Glide 与本项目统一图片入口；构建及设备行为以功能记录为准。
-
-
-
+- `sse`：未启用，不生成其源码或 SDK 依赖。
+- `websocket`：未启用，不生成其源码或 SDK 依赖。
+- `permissions`：未启用，不生成其源码或 SDK 依赖。
 - `feedback`：已接入模板 base 公共源码及资源，使用既有 AndroidX 并声明 lifecycle-runtime-ktx，无新增第三方 SDK。
-
-
-
-
+- `mmkv`：未启用，不生成其源码或 SDK 依赖。
+- `preferences`：未启用，不生成其源码或 SDK 依赖。
+- `room`：未启用，不生成其源码或 SDK 依赖。
+- `reminders`：未启用，不生成其源码或 SDK 依赖。
 
 基础源码和扩展方式见 [公共基础](common-foundation.md)，SDK 的实际版本以上方本次生成的库清单为准。network 使用 OkHttp 4.12.0、Retrofit/converter-gson 2.9.0、Gson 2.10.1；image 使用 Glide 4.16.0；sse 使用 okhttp-sse 4.12.0；mmkv 使用 com.tencent:mmkv:1.3.14（原生库）；preferences 固定 Preferences DataStore 1.1.1；permissions 使用现有 AndroidX，不额外引入权限 SDK。feedback 使用现有 AndroidX/AppCompat，并显式声明 base 的 lifecycle-runtime-ktx，不新增第三方 SDK；是否交付以本次能力选择为准。
 
@@ -67,8 +67,8 @@ network 的 OkHttp/Retrofit/Gson 因公开 SDK 配置和扩展点使用 api，co
 
 DTO 使用 @JsonModel 与 @SerializedName，提供定向 R8 规则；自定义反射入口另行保护，不整包 keep。Glide 无生成 API，不加 kapt/compiler。各能力无业务地址/凭据，不自动初始化或声明运行时敏感权限；network/image 添加 INTERNET 普通权限。
 
-数据库、上传下载、账号、私有图片等不因依赖存在就自动具备。
+SDK 签名仅做源码核对；未运行 Gradle 解析、编译、混淆或设备验证。数据库、上传下载、账号、私有图片等不因依赖存在就自动具备。
 
-需要时先按数据库与同步规则补齐能力。
+本项目未启用 room，没有 Room SDK、数据库工厂或同步器源码。需要时先按数据库与同步规则补齐能力。
 
 本项目未启用 reminders，未生成提醒平台入口及对应权限声明。

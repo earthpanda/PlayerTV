@@ -17,6 +17,9 @@ val packageRequested = gradle.startParameter.taskNames.any {
 if (packageRequested && !playbackSdkBuildVersion.isPresent) {
     throw GradleException("Use .\\build-playtv.ps1 to select the PlaybackSDK and build Tivplay.")
 }
+if (packageRequested && (bundledSdkVersion == null || playbackSdkBuildVersion.orNull != bundledSdkVersion)) {
+    throw GradleException("The selected playback dependency must match the repository manifest.")
+}
 subprojects {
     if (providers.gradleProperty("playbackSmbTest").map { it.equals("true", ignoreCase = true) }.orElse(false).get()) {
         val smbBuildRoot = providers.gradleProperty("playbackSmbBuildRoot").orNull

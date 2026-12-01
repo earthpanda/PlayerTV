@@ -12,7 +12,7 @@
   <version>0.1.0-dev-20261127104803930</version>
   <packaging>aar</packaging>
   <name>Playback Android SDK</name>
-  <description>Source-controlled GStreamer playback and native frame processing</description>
+  <description>Android playback runtime</description>
   <dependencies>
     <dependency>
       <groupId>org.jetbrains.kotlinx</groupId>

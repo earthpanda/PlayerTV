@@ -86,7 +86,7 @@
   - 受限名称指纹扫描：0 命中。
 - **编译与打包（2026-11-30，用户要求，macOS 本机）**：
   - `-DTest=true :app:compileDebugKotlin` 通过，改动文件无告警。
-  - macOS 没有 PowerShell，未使用 `build-playtv.ps1`。
+  - macOS 没有 PowerShell，未使用 `build-playtv.ps1`。采用对应构建参数，构建成功，日志在 `build/verification/packaging/mac-20261130022011-app.log`。
 APK 内两种架构的 `libplayback_native.so` 与该 AAR 一致。
   - APK SHA-256 `49b2d8489ae7f18540d4066802d359baff48416d52e16c461d694bf0222b0400`。
   - 包内含工作区其他未提交的并行改动。

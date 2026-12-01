@@ -21,7 +21,7 @@ cd Tivplay
 powershell -ExecutionPolicy Bypass -File .\build-playtv.ps1
 ```
 
-发布包使用 `powershell -ExecutionPolicy Bypass -File .\build-playtv.ps1 -Release`；离线构建可加 `-Offline`。默认入口构建 debug 包并启用 `-DTest=true`；两种构建均对照 APK 与 SDK AAR 中的 32 位和 64 位原生库。入口允许不共享构建输出的其他工程并行，并等待可识别的同工程或共享 SDK 构建；无法识别归属时按 AGENTS 核实。入口使用单次 Gradle 守护进程和进程内 Kotlin 编译，结束后只清理本次进程。直接 Gradle 打包或 Android Studio 默认 Run 会提示使用该入口；安装时使用本次入口成功生成的 APK。Linux/macOS 的等效打包入口尚未提供。
+发布包使用 `powershell -ExecutionPolicy Bypass -File .\build-playtv.ps1 -Release`；离线构建可加 `-Offline`。默认入口构建 debug 包并启用 `-DTest=true`；两种构建均对照 APK 与 SDK AAR 中的 32 位和 64 位原生库。入口允许不共享构建输出的其他工程并行，并等待可识别的同工程或共享构建输出；无法识别归属时按 AGENTS 核实。入口使用单次 Gradle 守护进程和进程内 Kotlin 编译，结束后只清理本次进程。直接 Gradle 打包或 Android Studio 默认 Run 会提示使用该入口；安装时使用本次入口成功生成的 APK。Linux/macOS 的等效打包入口尚未提供。
 
 校验成功后，脚本会在对应的 APK 输出目录生成 `Tivplay-debug.apk` 或 `Tivplay-release.apk`，供分发使用；Gradle 原始输出仍保留。只有本次脚本成功结束后，才能把同名文件作为本次构建结果。
 
@@ -29,18 +29,9 @@ powershell -ExecutionPolicy Bypass -File .\build-playtv.ps1
 
 当前应用版本为 `0.1.3`、Android `versionCode` 为 `4`。后续发布需要更新 `app/build.gradle.kts` 中的 `versionName`，并确保每个新发布版本的 `versionCode` 大于之前已发布版本；签名与应用 ID 保持一致才能覆盖升级。
 
-## 播放 SDK
+## 播放能力
 
-普通 APK 使用包含 SMB2/SMB3 的 SDK，并在“添加来源”提供 SMB 入口。独立的 `-SmbTest` 调试包包含自动化验证入口。
-
-
-[历史开发信息已移除]
-
-SDK 检查或发布失败时会报错。如果产物记录了被隔离的其他实验改动且这些文件仍有修改，脚本核对其余 SDK 输入：一致时继续使用所选产物，不一致时报错，避免将其他实验混入；实验结束后恢复正常源码检查。也可使用 `powershell -ExecutionPolicy Bypass -File .\build-playtv.ps1 -UseExistingSdk` 直接复用已有产物并校验摘要；产物缺失或不包含 SMB 时报错。不能把 SDK 编译失败当作回退旧产物的理由。更新后的产物需与 Tivplay 一起提交，其他人才能获取。
-
-重新构建 SDK 需要 Python、Android NDK r29、两个 ABI 的开发库及 SDK 工程的本机配置。具体环境以 SDK 仓库的 README 为准；在 SDK 目录可执行以下命令准备输入：
-
-[历史开发信息已移除]
+仓库包含打包所需的播放器二进制依赖。普通 APK 支持 SMB2/SMB3；独立的 `-SmbTest` 调试包提供专项验证入口。
 
 ## 安装到设备
 

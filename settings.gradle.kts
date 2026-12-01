@@ -12,6 +12,10 @@ pluginManagement {
     }
 }
 
+if (providers.gradleProperty("playbackSdkRepository").isPresent) {
+    throw GradleException("The playback dependency repository is fixed to this project.")
+}
+
 dependencyResolutionManagement {
     repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
     repositories {
@@ -21,7 +25,7 @@ dependencyResolutionManagement {
             forRepository {
                 maven {
                     name = "playbackSdkLocal"
-                    url = uri(providers.gradleProperty("playbackSdkRepository").orElse("sdk-maven").get())
+                    url = uri("sdk-maven")
                 }
             }
             filter { includeGroup("com.ai.media") }

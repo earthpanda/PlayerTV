@@ -5,3 +5,6 @@ local.properties
 *.iml
 .idea/
 .template-backups/
+.local-build/
+tools/playback_sdk_repository.py
+sdk-maven/**/*-sources.jar*

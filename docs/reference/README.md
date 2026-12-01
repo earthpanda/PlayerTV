@@ -10,5 +10,6 @@
 | 多个 Service、共用通知、分别停止 | [Service 参考及 Kotlin](service/README.md)；位于 docs，不参与 Android 编译，不是已启用的后台能力 |
 | 蓝牙/BLE、传输与协议分离、连接/重连 | [BLE 架构](ble/README.md)、[新协议适配](ble/protocol-adaptation.md)；文档与按需源码参考，不自动接入设备协议 |
 | 公共 Loading、Toast、确认弹窗的查找与登记 | [反馈登记示例](ui-feedback/README.md)；实际组件仍查组件目录 |
+| Android 原生媒体内核、GPU 纹理/Shader 处理标准、软硬解与线程边界 | [播放能力接入](media/README.md)；硬解优先 → GPU 纹理 → Shader → 渲染，独立 SDK 按需接入，不注册默认能力、不预初始化 |
 
 项目新增有代表性的实现，在本表登记问题、真实入口、适用边界和验证状态，不复制整份业务代码到模板。外部参考路径缺失如实报告；独立生成项目不依赖 Sony 或其他业务工程可访问。无可用先例时按现行规则实现职责明确的局部逻辑；涉及尚未决定的业务或架构取舍再提出讨论。
