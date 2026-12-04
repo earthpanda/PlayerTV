@@ -15,6 +15,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.activity.OnBackPressedCallback
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.doOnPreDraw
 import androidx.core.widget.doAfterTextChanged
 import com.ai.playtv.R
 import com.ai.playtv.SourcePreviewApplication
@@ -259,6 +260,11 @@ class SourceEntryActivity : BaseMviActivity<ActivitySourceEntryBinding, SourceEn
         selectKind(addKind)
         selectTab(selectedTab)
         currentTabView().requestFocus()
+        binding.root.doOnPreDraw { root ->
+            root.post {
+                if (!isDestroyed) (application as SourcePreviewApplication).sourceSearchIndex.prepareInBackground()
+            }
+        }
     }
 
     override fun onResume() {

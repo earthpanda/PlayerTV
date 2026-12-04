@@ -2,8 +2,6 @@ package com.ai.playtv.model.database.source
 
 import android.content.ContentValues
 import android.database.sqlite.SQLiteDatabase
-import android.icu.util.VersionInfo
-import android.os.Build
 import com.ai.playtv.model.bean.domain.source.ImportedSource
 import com.ai.playtv.model.bean.domain.source.MAX_IMPORTED_SOURCES
 import com.ai.playtv.model.bean.domain.source.SourceFolders
@@ -40,7 +38,11 @@ internal class SourceHistoryDatabase(directory: File) : AutoCloseable {
                     opened.beginTransaction()
                     try {
                         // Early v1 builds shipped before the engine metadata table was added.
-                        if (opened.version == 1) opened.execSQL("CREATE TABLE IF NOT EXISTS metadata (key TEXT PRIMARY KEY NOT NULL, value TEXT NOT NULL)")
+                        if (opened.version == 1) {
+                            opened.execSQL("CREATE TABLE IF NOT EXISTS metadata (key TEXT PRIMARY KEY NOT NULL, value TEXT NOT NULL)")
+                            // The v1 database predates versioned pinyin preparation on reopen.
+                            opened.execSQL("UPDATE search_names SET pinyin = NULL, initials = NULL")
+                        }
                         // v3: each item's folder inside its source; NULL marks items saved before folders were recorded.
                         opened.execSQL("ALTER TABLE items ADD COLUMN folder TEXT")
                         opened.version = SCHEMA_VERSION
@@ -52,18 +54,6 @@ internal class SourceHistoryDatabase(directory: File) : AutoCloseable {
             }
             opened.execSQL("UPDATE search_names SET version = ?, pinyin = NULL, initials = NULL, restricted = NULL WHERE version != ?",
                 arrayOf(SEARCH_VERSION, SEARCH_VERSION))
-            val engine = "${Build.VERSION.SDK_INT}/${VersionInfo.ICU_VERSION}"
-            val savedEngine = opened.rawQuery("SELECT value FROM metadata WHERE key = 'pinyin_engine'", null).use {
-                if (it.moveToFirst()) it.getString(0) else null
-            }
-            if (savedEngine != engine) {
-                opened.beginTransaction()
-                try {
-                    opened.execSQL("UPDATE search_names SET pinyin = NULL, initials = NULL")
-                    opened.execSQL("INSERT OR REPLACE INTO metadata(key, value) VALUES('pinyin_engine', ?)", arrayOf(engine))
-                    opened.setTransactionSuccessful()
-                } finally { opened.endTransaction() }
-            }
             db = opened
         } catch (failure: Throwable) {
             opened.close()

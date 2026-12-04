@@ -75,7 +75,8 @@ class SourceSearchActivity : BaseMviActivity<ActivitySourceSearchBinding, Source
         { (lastKey ?: keyAt(9))?.requestFocus() }, ::maybeLoadMore, ::moveDown)
     override fun createViewModelFactory(): ViewModelProvider.Factory = viewModelFactory(viewModelClass) {
         val app = application as SourcePreviewApplication
-        SourceSearchViewModel(app.sourceHistory, app.sourceSearchIndex, app.playbackProgress, restoredQuery)
+        val index = app.sourceSearchIndex.also { it.prepareInBackground() }
+        SourceSearchViewModel(app.sourceHistory, index, app.playbackProgress, restoredQuery)
     }
     override fun onCreate(savedInstanceState: Bundle?) {
         restoredQuery = savedInstanceState?.getString("query").orEmpty()

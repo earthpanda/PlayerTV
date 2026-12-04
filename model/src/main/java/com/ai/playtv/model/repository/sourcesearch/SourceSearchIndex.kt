@@ -1,7 +1,8 @@
 package com.ai.playtv.model.repository.sourcesearch
 
+import android.content.res.Resources
 import android.icu.lang.UCharacter
-import android.icu.text.Transliterator
+import com.ai.playtv.model.R
 import com.ai.playtv.model.storage.source.SourceHistoryStore
 import com.ai.playtv.model.bean.local.source.StoredSearchData
 import java.security.MessageDigest
@@ -9,6 +10,7 @@ import java.text.Normalizer
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
@@ -22,10 +24,15 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.yield
 
 /** Incrementally prepares committed history and keeps a process-local copy of persisted search data. */
-class SourceSearchIndex(history: SourceHistoryStore, private val reportFailure: (String) -> Unit) : AutoCloseable {
+class SourceSearchIndex(
+    history: SourceHistoryStore,
+    resources: Resources,
+    private val reportFailure: (String) -> Unit,
+) : AutoCloseable {
     private data class Pinyin(val full: String, val initials: String)
     private class Entry {
         val pinyinLock = Mutex()
@@ -36,8 +43,13 @@ class SourceSearchIndex(history: SourceHistoryStore, private val reportFailure: 
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val entries = ConcurrentHashMap<String, Entry>()
-    private val transliterator = object : ThreadLocal<Transliterator>() {
-        override fun initialValue(): Transliterator = Transliterator.getInstance("Han-Latin; Latin-ASCII")
+    private val offlineTable = lazy {
+        try {
+            OfflineSourcePinyin.read(resources.openRawResource(R.raw.source_search_pinyin))
+        } catch (error: Exception) {
+            reportFailure(error.javaClass.simpleName)
+            null
+        }
     }
     private val separators = Regex("[^A-Za-z0-9]+")
     private val restricted = listOf(
@@ -50,44 +62,50 @@ class SourceSearchIndex(history: SourceHistoryStore, private val reportFailure: 
         "72974417465b5c5d888e57cad4672de2e3d8cab2faf8f5fb751de83c58e09c78",
     ).map { hex -> hex.chunked(2).map { it.toInt(16).toByte() }.toByteArray() }
 
-    init {
-        scope.launch {
-            history.state.filter { !it.loading && !it.failed }
-                .map { snapshot -> snapshot.entries.flatMap { it.items }.map { it.name.take(512) }.toSet() }
-                .distinctUntilChanged()
-                .collectLatest { names ->
-                    entries.keys.retainAll(names)
-                    val stored = try { history.readSearchData() }
-                    catch (cancelled: CancellationException) { throw cancelled }
-                    catch (error: Exception) { reportFailure(error.javaClass.simpleName); emptyMap() }
-                    for (name in names) {
-                        val saved = stored[name] ?: continue
-                        val entry = entries.computeIfAbsent(name) { Entry() }
-                        if (entry.pinyin == null && saved.pinyin != null && saved.initials != null)
-                            entry.pinyin = Pinyin(saved.pinyin, saved.initials)
-                        if (entry.restricted == null) entry.restricted = saved.restricted
-                    }
-                    // Commit small batches, with pinyin prepared before the more expensive checks.
-                    val batch = linkedMapOf<String, StoredSearchData>()
-                    for (name in names) {
-                        if (stored[name]?.pinyin == null || stored[name]?.initials == null) warm {
-                            val value = pinyin(name)
+    private val preparation = scope.launch(start = CoroutineStart.LAZY) {
+        offlineTable()
+        history.state.filter { !it.loading && !it.failed }
+            .map { snapshot -> snapshot.entries.flatMap { it.items }.map { it.name.take(512) }.toSet() }
+            .distinctUntilChanged()
+            .collectLatest { names ->
+                entries.keys.retainAll(names)
+                if (names.isEmpty()) return@collectLatest
+                val stored = try { history.readSearchData() }
+                catch (cancelled: CancellationException) { throw cancelled }
+                catch (error: Exception) { reportFailure(error.javaClass.simpleName); emptyMap() }
+                for (name in names) {
+                    val saved = stored[name] ?: continue
+                    val entry = entries.computeIfAbsent(name) { Entry() }
+                    if (entry.pinyin == null && saved.pinyin != null && saved.initials != null)
+                        entry.pinyin = Pinyin(saved.pinyin, saved.initials)
+                    if (entry.restricted == null) entry.restricted = saved.restricted
+                }
+                // Commit small batches, with pinyin prepared before the more expensive checks.
+                val batch = linkedMapOf<String, StoredSearchData>()
+                for (name in names) {
+                    if (stored[name]?.pinyin == null || stored[name]?.initials == null) warm {
+                        pinyin(name)?.let { value ->
                             batch[name] = StoredSearchData(pinyin = value.full, initials = value.initials)
                         }
-                        if (batch.size >= BATCH_SIZE) { persist(history, batch); batch.clear() }
-                        yield()
                     }
-                    if (batch.isNotEmpty()) { persist(history, batch); batch.clear() }
-                    for (name in names) {
-                        if (stored[name]?.restricted == null) warm {
-                            batch[name] = StoredSearchData(restricted = isRestricted(name))
-                        }
-                        if (batch.size >= BATCH_SIZE) { persist(history, batch); batch.clear() }
-                        yield()
-                    }
-                    if (batch.isNotEmpty()) persist(history, batch)
+                    if (batch.size >= BATCH_SIZE) { persist(history, batch); batch.clear() }
+                    yield()
                 }
-        }
+                if (batch.isNotEmpty()) { persist(history, batch); batch.clear() }
+                for (name in names) {
+                    if (stored[name]?.restricted == null) warm {
+                        batch[name] = StoredSearchData(restricted = isRestricted(name))
+                    }
+                    if (batch.size >= BATCH_SIZE) { persist(history, batch); batch.clear() }
+                    yield()
+                }
+                if (batch.isNotEmpty()) persist(history, batch)
+            }
+    }
+
+    /** Start preloading the shared table and observing committed history once per process. */
+    fun prepareInBackground() {
+        preparation.start()
     }
 
     fun readyNames(): Set<String> = entries.entries.asSequence()
@@ -96,7 +114,7 @@ class SourceSearchIndex(history: SourceHistoryStore, private val reportFailure: 
     suspend fun matches(name: String, needle: String): Boolean {
         val value = name.take(512)
         if (value.contains(needle, ignoreCase = true)) return true
-        val pinyin = pinyin(value)
+        val pinyin = pinyin(value) ?: return false
         return pinyin.full.contains(needle, ignoreCase = true) ||
             pinyin.initials.contains(needle, ignoreCase = true)
     }
@@ -109,17 +127,22 @@ class SourceSearchIndex(history: SourceHistoryStore, private val reportFailure: 
         }
     }
 
-    private suspend fun pinyin(name: String): Pinyin {
+    private suspend fun pinyin(name: String): Pinyin? {
         val entry = entries.computeIfAbsent(name) { Entry() }
         return entry.pinyin ?: entry.pinyinLock.withLock {
             entry.pinyin ?: run {
                 currentCoroutineContext().ensureActive()
-                val words = transliterator.get()!!.transliterate(name).split(separators).filter { it.isNotEmpty() }
+                val converted = if (name.all { it.code < 128 }) name
+                    else offlineTable()?.transliterate(name) ?: return@withLock null
+                val words = converted.split(separators).filter { it.isNotEmpty() }
                 Pinyin(words.joinToString(""), words.joinToString("") { it.take(1) })
                     .also { entry.pinyin = it }
             }
         }
     }
+
+    private suspend fun offlineTable(): OfflineSourcePinyin? =
+        if (offlineTable.isInitialized()) offlineTable.value else withContext(Dispatchers.IO) { offlineTable.value }
 
     private suspend fun checkRestricted(value: String): Boolean {
         val normalized = UCharacter.foldCase(Normalizer.normalize(value, Normalizer.Form.NFKC), true)
@@ -135,7 +158,7 @@ class SourceSearchIndex(history: SourceHistoryStore, private val reportFailure: 
         return false
     }
 
-    private suspend fun warm(block: suspend () -> Any) {
+    private suspend fun warm(block: suspend () -> Unit) {
         try { block() } catch (cancelled: CancellationException) { throw cancelled }
         catch (error: Exception) {
             reportFailure(error.javaClass.simpleName)

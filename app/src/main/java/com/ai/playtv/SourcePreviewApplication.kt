@@ -46,16 +46,17 @@ class SourcePreviewApplication : AppApplication(), HomeContentSource {
         LibraryHomeContent(this, HomeContentLibrary(sourceHistory, playbackProgress), sourceArtwork, libraryCovers)
     }
     override fun snapshot(request: HomeContentRequest): JSONObject? = homeContent.snapshot(request)
-    private val historyComponents: Pair<SourceHistoryStore, SourceSearchIndex> by lazy {
+    val sourceHistory: SourceHistoryStore by lazy {
         val directories = AppDirectories(this)
-        val history = SourceHistoryStore { directories.noBackup("source_history") }
-        history to SourceSearchIndex(history) { errorType ->
+        SourceHistoryStore { directories.noBackup("source_history") }
+    }
+    val sourceSearchIndex: SourceSearchIndex by lazy {
+        SourceSearchIndex(sourceHistory, resources) { errorType ->
             DiagnosticLog.write(DiagnosticLevel.WARN,
                 DiagnosticEvent("source_search_index", "prepare", "failed", errorType = errorType))
         }
     }
-    val sourceHistory: SourceHistoryStore get() = historyComponents.first
-    val sourceSearchIndex: SourceSearchIndex get() = historyComponents.second
+
     val discoveryOwner: SourceDiscoveryOwner by lazy { SourceDiscoveryOwner(sourceHistory) }
     /** Signed-in Emby servers (token only, never the password); app-private, no backup. */
     /** Player preferences kept between player pages (docs/feature/player-settings.md). */
