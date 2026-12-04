@@ -25,8 +25,8 @@ android {
         applicationId = "com.ai.playtv"
         minSdk = 26
         targetSdk = 35
-        versionCode = 5
-        versionName = "0.1.4"
+        versionCode = 6
+        versionName = "0.1.5"
         buildConfigField("boolean", "SMB_TEST", "false")
         buildConfigField("boolean", "TEST_MODE", providers.systemProperty("Test")
             .map { it.equals("true", ignoreCase = true) }.orElse(false).get().toString())
